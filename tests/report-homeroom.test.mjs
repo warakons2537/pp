@@ -1,6 +1,6 @@
 // ทดสอบแบบบันทึกกิจกรรมโฮมรูม:  node tests/report-homeroom.test.mjs
 import assert from 'node:assert/strict';
-import { mondayOf, weekDays, termWeeks, genderCounts, dayStats, sessionNo, absenteeText, homeroomReport } from '../js/views/report-homeroom.js';
+import { mondayOf, weekDays, termWeeks, genderCounts, dayStats, sessionNo, absenteeText, homeroomReport, homeroomPages, weeksBetween } from '../js/views/report-homeroom.js';
 
 // สัปดาห์: เสาร์-อาทิตย์ = สัปดาห์ถัดไป
 assert.equal(mondayOf('2026-11-25'), '2026-11-23');   // พุธ
@@ -59,4 +59,10 @@ assert.match(html, /ไม่เข้าร่วม: 1 ด\.ช\.ก1 ใจ�
 assert.equal((html.match(/class="hr-main"/g) || []).length, 5);
 assert.match(html, /นายครู ประจำชั้น/);
 assert.match(html, /<td>1<\/td><td class="hr-date">/);   // ครั้งที่ 1 = วันแรกที่เช็กชื่อในภาค
+// หลายสัปดาห์: ลงชื่อเฉพาะหน้าสุดท้าย
+assert.deepEqual(weeksBetween(wk, '2026-11-16', '2026-11-02'), wk);
+const many = await homeroomPages(ctx, { id: 'r1', level: 'ม.2', room: 1 }, ['2026-11-16', '2026-11-23']);
+const pages = many.split('<div class="a4 homeroom">').slice(1);
+assert.equal(pages.length, 2);
+assert.ok(!pages[0].includes('hr-sign') && pages[1].includes('hr-sign'));
 console.log('report-homeroom ok');
