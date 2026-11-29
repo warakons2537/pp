@@ -520,6 +520,16 @@ table.reg { border-collapse: collapse; font-size: .86rem; font-variant-numeric: 
 .a4 .hr-note .hr-ed { display: inline-block; min-width: 60mm; max-width: 100%; vertical-align: top; padding: 0; background: none; }
 .a4 .hr-sign { margin-top: 6mm; gap: 6mm; }
 .a4 .hr-hint { margin-top: 4mm; font-size: 12px; }
+/* ตารางบันทึกน้ำหนัก-ส่วนสูง (แบบของโรงเรียน) */
+.a4.hwform { padding: 22mm 18mm 14mm 20mm; font-size: 16px; }
+.a4.hwform h2 { font-size: 18px; margin: 0; }
+.a4 .hw-l2 { text-align: center; font-size: 16px; margin-top: 1mm; }
+.a4 .hw-l2 .gap { display: inline-block; width: 10mm; }
+.a4 table.hw { table-layout: fixed; margin-top: 9mm; font-size: 15px; }
+.a4 table.hw th { background: #dce6f2; font-weight: 700; vertical-align: top; padding: 1.5mm 1mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.a4 table.hw td { height: 7.6mm; padding: 0 2mm; }
+.a4 table.hw td:first-child { font-weight: 700; }
+.a4 .hw-sign { display: grid; grid-template-columns: repeat(auto-fit, minmax(60mm, 1fr)); gap: 10mm; margin-top: 30mm; text-align: center; line-height: 2.1; }
 .a4 .info { margin: 2mm 0 3mm; }
 .a4 .info td { border: 0; border-bottom: 1px dotted #777; padding: 1mm 2mm 1mm 0; }
 .a4 .pp6-sec { margin-top: 3mm; display: flex; flex-direction: column; gap: 1mm; }

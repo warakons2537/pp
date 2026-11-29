@@ -7,10 +7,10 @@
 //  - บันทึกเพิ่มเติม ใส่รายชื่อคนที่ไม่เข้าร่วมให้อัตโนมัติ
 //  - เรื่อง/ผลที่ได้รับ/บันทึกเพิ่มเติม/น่าพอใจ พิมพ์บนหน้ากระดาษได้เลย จำไว้ในเครื่องนี้ (localStorage) ไม่ลงฐานข้อมูล
 // =====================================================================
-import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-47';
-import { getRoster, enrolledOn, termRange } from '../data.js?v=2569.11.1-47';
-import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-47';
-import { termText } from './report-common.js?v=2569.11.1-47';
+import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-48';
+import { getRoster, enrolledOn, termRange } from '../data.js?v=2569.11.1-48';
+import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-48';
+import { termText } from './report-common.js?v=2569.11.1-48';
 
 const DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const NOT_JOIN = { sick: 'ป่วย', leave: 'ลา', absent: 'ขาด' };
@@ -60,7 +60,7 @@ export const absenteeText = (list) => list.length
 const loadNotes = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saveNotes = (n) => { try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* เครื่องไม่ให้จำค่า */ } };
 
-export async function homeroomReport(ctx, room, monday) {
+export async function homeroomReport(ctx, room, monday, { sign: withSign = true, hint = true } = {}) {
   const days = weekDays(monday);
   const range = termRange(ctx.term);
   const [roster, weekRows, termRows, sd] = await Promise.all([
@@ -109,10 +109,16 @@ export async function homeroomReport(ctx, room, monday) {
         <th rowspan="2">ผลที่ได้รับหรือคาดว่าจะได้รับ<br>จากการจัดกิจกรรม</th><th colspan="2">จำนวนนักเรียน (คน)</th><th colspan="2">ผลของการจัดกิจกรรมฯ</th></tr>
       <tr><th class="sm">เข้าร่วม</th><th class="sm">ไม่<br>เข้าร่วม</th><th class="sm">น่า<br>พอใจ</th><th class="sm">ไม่น่า<br>พอใจ</th></tr></thead>
       <tbody>${body}</tbody></table>
-    <div class="sign hr-sign">${(teachers.length ? teachers : [{ full_name: '' }]).map((t) => sign(t.full_name, 'ครูประจำชั้น')).join('')}
-      ${sign(ctx.settings.director_name, ctx.settings.director_title || 'ผู้อำนวยการโรงเรียน')}</div>
-    <div class="no-print hr-hint muted">จำนวนเข้าร่วม/ไม่เข้าร่วมดึงจากเช็กชื่อประจำวัน (มา+สาย = เข้าร่วม · ป่วย ลา ขาด = ไม่เข้าร่วม) · คลิกช่องเรื่อง ผลที่ได้รับ และบันทึกเพิ่มเติมเพื่อพิมพ์ คลิกช่องน่าพอใจ/ไม่น่าพอใจเพื่อติ๊ก · ข้อความที่พิมพ์จำไว้ในเครื่องนี้</div>
+    ${withSign ? `<div class="sign hr-sign">${(teachers.length ? teachers : [{ full_name: '' }]).map((t) => sign(t.full_name, 'ครูประจำชั้น')).join('')}
+      ${sign(ctx.settings.director_name, ctx.settings.director_title || 'ผู้อำนวยการโรงเรียน')}</div>` : ''}
+    ${hint ? `<div class="no-print hr-hint muted">จำนวนเข้าร่วม/ไม่เข้าร่วมดึงจากเช็กชื่อประจำวัน (มา+สาย = เข้าร่วม · ป่วย ลา ขาด = ไม่เข้าร่วม) · คลิกช่องเรื่อง ผลที่ได้รับ และบันทึกเพิ่มเติมเพื่อพิมพ์ คลิกช่องน่าพอใจ/ไม่น่าพอใจเพื่อติ๊ก · ข้อความที่พิมพ์จำไว้ในเครื่องนี้ · พิมพ์หลายสัปดาห์ = ลงชื่อเฉพาะสัปดาห์สุดท้าย</div>` : ''}
   </div>`;
+}
+// พิมพ์หลายสัปดาห์ต่อกัน (หน้าละสัปดาห์) · ช่องลงชื่ออยู่เฉพาะสัปดาห์สุดท้าย
+export const weeksBetween = (weeks, from, to) => { const [a, b] = from <= to ? [from, to] : [to, from]; return weeks.filter((w) => w >= a && w <= b); };
+export async function homeroomPages(ctx, room, mondays) {
+  const pages = await Promise.all(mondays.map((m, i) => homeroomReport(ctx, room, m, { sign: i === mondays.length - 1, hint: i === 0 })));
+  return pages.join('');
 }
 const thaiShort = (d) => { const x = fromIso(d); return `${x.getDate()} ${THAI_MONTHS[x.getMonth()]} ${x.getFullYear() + 543}`; };
 
