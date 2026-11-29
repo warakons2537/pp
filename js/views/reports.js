@@ -1,16 +1,17 @@
 import { esc, $, options, roomName, fullName, levelName, iso, fromIso, daysInMonth, thaiDate, todayIso,
-  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-46';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-46';
-import { getRoster, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-46';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-46';
-import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-46';
-import { mealsReport } from './report-meals.js?v=2569.11.1-46';
-import { remedialReport } from './report-remedial.js?v=2569.11.1-46';
-import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-46';
-import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-46';
+  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-47';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-47';
+import { getRoster, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-47';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-47';
+import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-47';
+import { mealsReport } from './report-meals.js?v=2569.11.1-47';
+import { remedialReport } from './report-remedial.js?v=2569.11.1-47';
+import { homeroomReport, wireHomeroom, termWeeks, mondayOf, weekDays } from './report-homeroom.js?v=2569.11.1-47';
+import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-47';
+import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-47';
 
-const pref = { tab: 'month', room: null, ym: null, course: null, round: null };   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
-const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', meals: 'อาหารกลางวันประจำเดือน',
+const pref = { tab: 'month', room: null, ym: null, course: null, round: null, wk: null };   // wk = วันจันทร์ของสัปดาห์ (โฮมรูม)   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
+const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', homeroom: 'บันทึกกิจกรรมโฮมรูม', meals: 'อาหารกลางวันประจำเดือน',
   p5: 'ปพ.5 รายวิชา', grades: 'ผลการเรียนรายชั้น', remedial: 'ติดตามแก้ 0 ร มส (ม.)', achieve: 'สรุปผลสัมฤทธิ์', growth: 'น้ำหนัก-ส่วนสูงรายภาค', nutrition: 'ภาวะโภชนาการ', traitsum: 'คุณลักษณะ/กิจกรรม' };
 const COURSE_TABS = ['course', 'p5'];
 
@@ -28,6 +29,8 @@ export async function render(el, ctx) {
     ...ctx.courses.filter((k) => ctx.myClassrooms.some((c) => c.id === k.classroom_id))])];
   if (!courses.some((k) => k.id === pref.course)) pref.course = courses[0]?.id ?? null;
   if (!pref.round) pref.round = roundsOfTerm(ctx.term?.term || 1)[0];
+  const weeks = termWeeks(termRange(ctx.term), todayIso());
+  if (!weeks.includes(pref.wk)) pref.wk = weeks.includes(mondayOf(todayIso())) ? mondayOf(todayIso()) : weeks.at(-1);
   const inFrame = window.self !== window.top;
   const lo = pref.tab === 'list' ? loadListOpts() : null;
   const roomPicker = !lo || lo.scope === 'room';
@@ -39,12 +42,14 @@ export async function render(el, ctx) {
         ? `<label class="field">วิชา<select id="course">${options(courses, pref.course, ctx.courseLabel)}</select></label>`
         : roomPicker ? `<label class="field">ห้อง<select id="room">${options(rooms, pref.room, (r) => `ห้อง ${roomName(r)}`)}</select></label>` : ''}
       ${['month', 'meals'].includes(pref.tab) ? `<label class="field">เดือน<select id="ym">${months.map((m) => `<option value="${m.y}-${m.m0}" ${pref.ym === `${m.y}-${m.m0}` ? 'selected' : ''}>${THAI_MONTHS[m.m0]} ${m.y + 543}</option>`).join('')}</select></label>` : ''}
+      ${pref.tab === 'homeroom' ? `<label class="field">สัปดาห์<select id="wk">${weeks.map((w, i) => { const d = weekDays(w);
+        return `<option value="${w}" ${pref.wk === w ? 'selected' : ''}>สัปดาห์ที่ ${i + 1} · ${thaiDate(d[0], true)} – ${thaiDate(d[4], true)}</option>`; }).join('')}</select></label>` : ''}
       ${['nutrition', 'growth'].includes(pref.tab) ? `<label class="field">ภาคเรียน<select id="hterm">${[1, 2].map((n) => `<option value="${n}" ${termOfRound(pref.round) === n ? 'selected' : ''}>ภาคเรียนที่ ${n}</option>`).join('')}</select></label>
         ${pref.tab === 'nutrition' ? `<label class="field">ครั้งที่<select id="round">${roundsOfTerm(termOfRound(pref.round)).map((n) => `<option value="${n}" ${pref.round === n ? 'selected' : ''}>ครั้งที่ ${roundInTerm(n)}</option>`).join('')}</select></label>` : ''}` : ''}
       <button class="btn btn-primary" id="print">พิมพ์ / บันทึก PDF</button>
       ${inFrame ? '<span class="print-note muted">หน้าทดลองนี้เปิดหน้าต่างพิมพ์ไม่ได้ เมื่อติดตั้งแอปจริงจะพิมพ์ได้ทันที</span>' : ''}
     </div></div>
-    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'nutrition', 'traitsum']]]
+    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'homeroom', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'nutrition', 'traitsum']]]
     .map(([label, ic, keys]) => ({ label, icon: ic, tabs: keys.map((k) => ({ key: k, label: esc(TABS[k]) })) })), pref.tab, 'tab', 'no-print')}
     ${lo ? listControls(rooms, lo) : ''}
     <div class="card print-area" style="background:var(--paper)"><div class="a4-scroll" id="paper"><p class="muted">กำลังจัดหน้า…</p></div></div>`;
@@ -54,6 +59,7 @@ export async function render(el, ctx) {
   $('#room', el)?.addEventListener('change', (e) => { pref.room = e.target.value; render(el, ctx); });
   $('#ym', el)?.addEventListener('change', (e) => { pref.ym = e.target.value; render(el, ctx); });
   $('#course', el)?.addEventListener('change', (e) => { pref.course = e.target.value; render(el, ctx); });
+  $('#wk', el)?.addEventListener('change', (e) => { pref.wk = e.target.value; render(el, ctx); });
   $('#hterm', el)?.addEventListener('change', (e) => { pref.round = roundsOfTerm(e.target.value)[0]; render(el, ctx); });
   $('#round', el)?.addEventListener('change', (e) => { pref.round = Number(e.target.value); render(el, ctx); });
   $('#print', el).addEventListener('click', () => window.print());
@@ -61,6 +67,7 @@ export async function render(el, ctx) {
   const paper = $('#paper', el);
   const room = ctx.classroomById[pref.room];
   if (pref.tab === 'month') paper.innerHTML = await monthReport(ctx, room);
+  else if (pref.tab === 'homeroom') { paper.innerHTML = await homeroomReport(ctx, room, pref.wk); wireHomeroom(paper); }
   else if (pref.tab === 'meals') paper.innerHTML = await mealsReport(ctx, room, pref.ym);
   else if (pref.tab === 'term') paper.innerHTML = await termReport(ctx, room, months);
   else if (pref.tab === 'course') paper.innerHTML = pref.course ? await courseReport(ctx, ctx.courseById[pref.course]) : '<div class="empty">ยังไม่มีรายวิชา</div>';
