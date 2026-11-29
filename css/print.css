@@ -14,4 +14,6 @@
   .a4:last-child { page-break-after: auto; }
   .a4.land { page: land; }
   .a4 tr.risk td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .a4.homeroom .hr-ed, .a4.homeroom .hr-lines { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .a4.homeroom .hr-ed:focus { background-color: transparent; }
 }

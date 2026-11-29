@@ -490,6 +490,36 @@ table.reg { border-collapse: collapse; font-size: .86rem; font-variant-numeric: 
 .lo-name { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; font-size: .92rem; }
 .lo-name[hidden] { display: none; }
 .list-opts .row > label.lo-chk { display: inline-flex; flex-direction: row; color: var(--ink); align-items: center; gap: 6px; font-size: .9rem; cursor: pointer; }
+/* แบบบันทึกกิจกรรมโฮมรูม (A4 แนวตั้ง 1 หน้า 5 วัน) */
+.a4.homeroom { padding: 9mm 12mm 8mm 13mm; font-size: 14px; line-height: 1.3; }
+.a4 .hr-head { display: flex; align-items: center; gap: 4mm; }
+.a4 .hr-head > div { flex: 1; text-align: center; }
+.a4 .hr-head::after { content: ''; width: 10mm; }
+.a4 .hr-logo { width: 22mm; height: auto; }
+.a4 .hr-head .sub { margin: 0; font-size: 13.5px; white-space: nowrap; }
+.a4 .hr-info { display: flex; justify-content: center; gap: 7mm; margin-top: 1.5mm; }
+.a4 .hr-info.small { font-size: 12.5px; margin: .5mm 0 2mm; color: #333; }
+.a4 table.hr { table-layout: fixed; font-size: 13px; }
+.a4 table.hr th { line-height: 1.2; padding: 1mm 1px; }
+.a4 table.hr th.sm { font-size: 12px; }
+.a4 .hr-main td { height: 26.4mm; vertical-align: middle; padding: 0 2px; }
+.a4 .hr-date { font-size: 12.5px; line-height: 1.35; }
+.a4 td.hr-txt { padding: 0; vertical-align: top; }
+.a4 .hr-n { font-size: 15px; font-weight: 700; }
+.a4 .hr-tick { cursor: pointer; font-size: 18px; }
+.a4 .hr-off { color: #444; font-style: italic; }
+.a4 .hr-ed { outline: none; text-align: left; white-space: pre-wrap; word-break: break-word; overflow: hidden;
+  line-height: 6.6mm; padding: 0 1.5mm; background-image: linear-gradient(to bottom, transparent calc(100% - 0.3mm), #8a8a8a calc(100% - 0.3mm)); background-size: 100% 6.6mm; }
+.a4 .hr-txt .hr-ed { height: 26.4mm; }
+.a4 .hr-ed:focus { background-color: #fffbe6; }
+.a4 .hr-note .hr-ed:focus { background-color: transparent; box-shadow: inset 0 -2px #e0b400; }
+.a4 .hr-note td { padding: 0 1.5mm; text-align: left; vertical-align: top; font-size: 13px; }
+.a4 .hr-lines { min-height: 13.2mm; line-height: 6.6mm; background-image: linear-gradient(to bottom, transparent calc(100% - 0.3mm), #8a8a8a calc(100% - 0.3mm)); background-size: 100% 6.6mm; }
+.a4 .hr-lbl { font-weight: 700; margin-right: 2mm; }
+.a4 .hr-auto { margin-right: 2mm; }
+.a4 .hr-note .hr-ed { display: inline-block; min-width: 60mm; max-width: 100%; vertical-align: top; padding: 0; background: none; }
+.a4 .hr-sign { margin-top: 6mm; gap: 6mm; }
+.a4 .hr-hint { margin-top: 4mm; font-size: 12px; }
 .a4 .info { margin: 2mm 0 3mm; }
 .a4 .info td { border: 0; border-bottom: 1px dotted #777; padding: 1mm 2mm 1mm 0; }
 .a4 .pp6-sec { margin-top: 3mm; display: flex; flex-direction: column; gap: 1mm; }
