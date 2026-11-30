@@ -3,7 +3,7 @@
   @page { size: A4 portrait; margin: 0; }
   @page land { size: A4 landscape; margin: 0; }
   body { background: #fff !important; }
-  .side, .demo-bar, .page-head, .no-print, .toast, .tabs, .card:not(.print-area) { display: none !important; }
+  .side, .demo-bar, .page-head, .no-print, .toast, .tabs, .skip-link, .card:not(.print-area) { display: none !important; }
   .shell { display: block; }
   .main, .main-pad { padding: 0 !important; }
   .main-inner { max-width: none; gap: 0; }
