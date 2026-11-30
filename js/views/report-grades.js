@@ -1,8 +1,8 @@
 // รายงาน ปพ.5: ผลสัมฤทธิ์รายวิชา · ผลการเรียนรายชั้น (GPA/อันดับ) · สรุปผลสัมฤทธิ์
-import { esc, fullName, levelName } from '../util.js?v=2569.11.1-49';
-import { courseRoster, termRoster } from '../data.js?v=2569.11.1-49';
-import { loadCourse, computeCourse, fmtGrade, gpa, rank, distribution, weightOf, GRADE_LABELS } from '../grading.js?v=2569.11.1-49';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-49';
+import { esc, fullName, levelName } from '../util.js?v=2569.11.1-50';
+import { courseRoster, termRoster } from '../data.js?v=2569.11.1-50';
+import { loadCourse, computeCourse, fmtGrade, gpa, rank, distribution, weightOf, GRADE_LABELS } from '../grading.js?v=2569.11.1-50';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-50';
 
 const rounding = (ctx) => ctx.settings.score_rounding || 'floor';
 const unit = (s) => (s?.credits ? `${Number(s.credits)} หน่วยกิต` : s?.hours_per_year ? `${s.hours_per_year} ชั่วโมง/ปี` : '');
