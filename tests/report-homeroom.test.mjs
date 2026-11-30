@@ -66,3 +66,22 @@ const pages = many.split('<div class="a4 homeroom">').slice(1);
 assert.equal(pages.length, 2);
 assert.ok(!pages[0].includes('hr-sign') && pages[1].includes('hr-sign'));
 console.log('report-homeroom ok');
+
+// ซ่อนนักเรียนที่ย้ายออกแล้ว (ctx.hideLeft) — ตัดออกจากรายชื่อและจำนวนนักเรียน
+{
+  const { dropLeft } = await import('../js/data.js');
+  const r = [{ id: 'x', enroll_status: 'active' }, { id: 'y', enroll_status: 'left', left_on: '2026-11-25' }];
+  assert.equal(dropLeft({}, r).length, 2);
+  assert.deepEqual(dropLeft({ hideLeft: true }, r).map((s) => s.id), ['x']);
+  const leftRoster = [st('a', 1, 'ช'), st('b', 2, 'ญ', { left_on: '2026-11-25' })];
+  const db2 = { ...db, async select(t, q) {
+    if (t === 'enrollments') return leftRoster.map((s) => ({ id: `e${s.id}`, student_id: s.id, number: s.number, status: s.left_on ? 'left' : 'active', left_on: s.left_on }));
+    if (t === 'students') return leftRoster;
+    return db.select(t, q);
+  } };
+  const show = await homeroomReport({ ...ctx, db: db2 }, { id: 'r1', level: 'ม.2', room: 1 }, '2026-11-23');
+  const hide = await homeroomReport({ ...ctx, db: db2, hideLeft: true }, { id: 'r1', level: 'ม.2', room: 1 }, '2026-11-23');
+  assert.match(show, /ทั้งหมด <b>2<\/b>/);
+  assert.match(hide, /ทั้งหมด <b>1<\/b>/);
+  console.log('hide-left ok');
+}

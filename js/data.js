@@ -1,4 +1,4 @@
-import { sortByNumber, iso, fromIso } from './util.js?v=2569.11.1-50';
+import { sortByNumber, iso, fromIso } from './util.js?v=2569.11.1-51';
 
 // ---------------------------------------------------------------------
 //  นักเรียนอยู่ในห้องตามวันที่/ภาคเรียน — รองรับนักเรียนย้ายเข้า/ออกกลางปี
@@ -41,8 +41,10 @@ export async function getRoster(db, classroomId, { includeLeft = false, asOf = n
 // รายชื่อตามภาคเรียน: ภาคเรียนของรายวิชา (course.term_id) / ภาคเรียนที่ระบุ (ไม่ระบุ = ภาคปัจจุบัน)
 // นักเรียนที่ย้ายเข้ากลางปีไม่อยู่ในภาคก่อนหน้า · ใช้กับทุกหน้าที่ผูกกับภาคเรียน (คะแนน เวลาเรียนรายวิชา รายงาน)
 export const termOfCourse = (ctx, course) => ctx.terms?.find((t) => t.id === course?.term_id) || ctx.term || null;
-export const courseRoster = (ctx, course) => getRoster(ctx.db, course.classroom_id, { term: termOfCourse(ctx, course) });
-export const termRoster = (ctx, room, term = ctx.term) => getRoster(ctx.db, room.id, { term: term || null });
+// ctx.hideLeft (รายงาน A4 ติ๊ก "ซ่อนนักเรียนที่ย้ายออกแล้ว") = ตัดนักเรียนสถานะย้ายออกออกจากรายชื่อ
+export const dropLeft = (ctx, roster) => (ctx?.hideLeft ? roster.filter((s) => (s.enroll_status ?? s.status) !== 'left') : roster);
+export const courseRoster = async (ctx, course) => dropLeft(ctx, await getRoster(ctx.db, course.classroom_id, { term: termOfCourse(ctx, course) }));
+export const termRoster = async (ctx, room, term = ctx.term) => dropLeft(ctx, await getRoster(ctx.db, room.id, { term: term || null }));
 
 // น้ำหนัก-ส่วนสูง: ชั่ง/วัดภาคเรียนละ 4 ครั้ง · health_measurements.round เป็นลำดับในปีการศึกษา 1–8
 //   ภาคเรียนที่ 1 = round 1–4 · ภาคเรียนที่ 2 = round 5–8
@@ -82,7 +84,7 @@ export function termMonths(term) {
 const refCache = {};
 export async function loadGrowthRef(db, set) {
   if (refCache[set]) return refCache[set];
-  const { makeRef } = await import('./assess.js?v=2569.11.1-50');
+  const { makeRef } = await import('./assess.js?v=2569.11.1-51');
   const ref = makeRef(await db.select('growth_reference', { eq: { ref_set: set } }));
   if (ref.size) refCache[set] = ref;            // ตารางว่างไม่เก็บ เผื่อผู้ดูแลระบบเพิ่งโหลดตาราง
   return ref;
