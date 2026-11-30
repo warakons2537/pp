@@ -1,17 +1,18 @@
-import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-48';
-import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-48';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-48';
-import { ROUNDING } from '../grading.js?v=2569.11.1-48';
-import { excelRefToRows } from '../assess.js?v=2569.11.1-48';
-import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-48';
-import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-48';
-import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-48';
-import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-48';
-import { clearGrowthRef } from '../data.js?v=2569.11.1-48';
-import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-48';
-import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-48';
-import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-48';
-import { adminSetPassword } from '../password.js?v=2569.11.1-48';
+import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-49';
+import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-49';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-49';
+import { ROUNDING } from '../grading.js?v=2569.11.1-49';
+import { excelRefToRows } from '../assess.js?v=2569.11.1-49';
+import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-49';
+import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-49';
+import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-49';
+import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-49';
+import { clearGrowthRef } from '../data.js?v=2569.11.1-49';
+import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-49';
+import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-49';
+import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-49';
+import { adminSetPassword } from '../password.js?v=2569.11.1-49';
+import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-49';
 
 let tab = 'school';
 const TABS = { school: 'โรงเรียน', terms: 'ภาคเรียน', holidays: 'วันหยุด/วันสำคัญ', rooms: 'ห้องเรียน', subjects: 'รายวิชา', roomsubj: 'รายวิชาตามชั้น', users: 'ผู้ใช้', growth: 'ตารางโภชนาการ', notify: 'การแจ้งเตือน', backup: 'สำรองข้อมูล' };
@@ -392,7 +393,7 @@ function users(pane, ctx, run) {
     <div class="row" style="justify-content:space-between"><h2>ผู้ใช้</h2><button class="btn" id="add-teacher">เพิ่มครู</button></div>
     <p class="small muted">ครูสมัครใช้งานเองจากหน้าเข้าสู่ระบบ แล้วผู้ดูแลระบบอนุมัติที่นี่ · ผู้ดูแลระบบแก้ไขได้ทุกอย่าง · ครูแก้ได้เฉพาะห้องที่เป็นครูประจำชั้นและวิชาที่สอน · ผู้ดูแลระบบเลือกได้ว่าครูแต่ละคนเห็นเมนูอะไร (คอลัมน์ "เมนูที่เห็น") ส่วนผู้ดูแลระบบเห็นทุกเมนูเสมอ · ครูลืมรหัสผ่าน: กด "ตั้งรหัสผ่าน" แล้วแจ้งรหัสใหม่ให้ครู (ใช้ได้กับแอปในเครือทุกตัว)</p>
     <div class="tbl-wrap"><table class="tbl tbl-card"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>เมนูที่เห็น</th></tr></thead><tbody>
-      ${ctx.profiles.map((p) => `<tr><td class="tc-ttl">${esc(p.full_name || '—')}</td><td class="small wrap-any" data-l="อีเมล">${esc(p.email ?? '')}</td>
+      ${ctx.profiles.map((p) => `<tr><td class="tc-ttl">${esc(p.full_name || '—')} <button class="btn btn-sm" data-rename="${p.id}" title="แก้ชื่อ (ชื่อที่พิมพ์ในเอกสาร)">แก้ชื่อ</button>${needsThaiName(p) ? ' <span class="chip chip-warn" title="เอกสารที่พิมพ์จะขึ้นชื่อนี้">ชื่อภาษาอังกฤษ</span>' : ''}</td><td class="small wrap-any" data-l="อีเมล">${esc(p.email ?? '')}</td>
         <td data-l="สิทธิ์">${p.has_account === false ? `<span class="chip">ยังไม่มีบัญชี</span> <button class="btn btn-sm btn-danger" data-delt="${p.id}">ลบ</button>`
           : `${p.id === ctx.me.id ? '<span class="chip chip-info">ผู้ดูแลระบบ (คุณ)</span>'
           : `<select data-role="${p.id}" aria-label="สิทธิ์ของ ${esc(p.full_name)}">${options(roleOpts, p.role)}</select>`}
@@ -414,6 +415,10 @@ function users(pane, ctx, run) {
     const n = ctx.courseTeacherRows.filter((x) => x.teacher_id === t.id).length + ctx.classroomTeacherRows.filter((x) => x.teacher_id === t.id).length;
     if (!await confirmBox(`ลบ "${t.full_name}"?${n ? ` ที่ผูกกับวิชาหรือห้องอยู่ ${n} รายการจะถูกเอาออกด้วย` : ''}`, 'ลบ')) return;
     run(() => ctx.db.remove('profiles', { id: t.id }), 'ลบแล้ว');
+  }));
+  pane.querySelectorAll('[data-rename]').forEach((b) => b.addEventListener('click', async () => {
+    const p = ctx.profileById[b.dataset.rename];
+    if (await editName(ctx.db, p, { self: p?.id === ctx.me.id })) run(() => Promise.resolve(), 'บันทึกชื่อแล้ว');
   }));
   pane.querySelectorAll('[data-setpw]').forEach((b) => b.addEventListener('click', () => adminSetPassword(ctx.db, ctx.profileById[b.dataset.setpw])));
   pane.querySelectorAll('[data-menus]').forEach((b) => b.addEventListener('click', () => editMenus(ctx, ctx.profileById[b.dataset.menus], run)));
@@ -456,7 +461,7 @@ async function growth(pane, ctx, run) {
   $('#g-tpl', pane).href = URL.createObjectURL(new Blob(['\ufeff' + tpl], { type: 'text/csv' }));
   const upsertRows = async (rows) => { for (let i = 0; i < rows.length; i += 500) await ctx.db.upsert('growth_reference', rows.slice(i, i + 500), 'ref_set,sex,basis,key,measure'); clearGrowthRef(); };
   $('#load-excel', pane).addEventListener('click', () => run(async () => {
-    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-48');
+    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-49');
     await upsertRows(excelRefToRows(EXCEL_AGE, EXCEL_HT));
   }, 'โหลดตารางจาก Excel เดิมแล้ว'));
   pane.querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () =>

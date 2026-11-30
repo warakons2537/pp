@@ -1,31 +1,32 @@
-import { db } from './db.js?v=2569.11.1-48';
-import { esc, $, $$, toast, indexBy, roomName, thaiDate, iso } from './util.js?v=2569.11.1-48';
-import { icon } from './icons.js?v=2569.11.1-48';
-import { prefetchOffline } from './prefetch.js?v=2569.11.1-48';
-import { initPwa } from './pwa.js?v=2569.11.1-48';
-import { initDateFields } from './datefield.js?v=2569.11.1-48';
-import { trackWrites, saveState } from './savestate.js?v=2569.11.1-48';
-import { BRAND, VERSION } from './brand.js?v=2569.11.1-48';
-import { mountNav, labelHtml } from './navbar.js?v=2569.11.1-48';
-import { computeAlerts, computeBadges, badge, showAlerts } from './notify.js?v=2569.11.1-48';
-import { openSearch, initSearchKey } from './search.js?v=2569.11.1-48';
-import { openPrefs } from './prefs.js?v=2569.11.1-48';
-import { changeOwnPassword, finishRecovery, forgotPassword } from './password.js?v=2569.11.1-48';
-import * as home from './views/home.js?v=2569.11.1-48';
-import * as students from './views/students.js?v=2569.11.1-48';
-import * as daily from './views/daily.js?v=2569.11.1-48';
-import * as backdate from './views/backdate.js?v=2569.11.1-48';
-import * as period from './views/period.js?v=2569.11.1-48';
-import * as reports from './views/reports.js?v=2569.11.1-48';
-import * as setup from './views/setup.js?v=2569.11.1-48';
-import * as scores from './views/scores.js?v=2569.11.1-48';
-import * as meals from './views/meals.js?v=2569.11.1-48';
-import * as health from './views/health.js?v=2569.11.1-48';
-import * as traits from './views/traits.js?v=2569.11.1-48';
-import * as remedial from './views/remedial.js?v=2569.11.1-48';
-import { renderStudentCheck } from './views/student-check.js?v=2569.11.1-48';
-import { NAV, MENU_GROUPS, MENU_ORDER, allowedMenus } from './menus.js?v=2569.11.1-48';
-import * as print from './views/print.js?v=2569.11.1-48';
+import { db } from './db.js?v=2569.11.1-49';
+import { esc, $, $$, toast, indexBy, roomName, thaiDate, iso } from './util.js?v=2569.11.1-49';
+import { icon } from './icons.js?v=2569.11.1-49';
+import { prefetchOffline } from './prefetch.js?v=2569.11.1-49';
+import { initPwa } from './pwa.js?v=2569.11.1-49';
+import { initDateFields } from './datefield.js?v=2569.11.1-49';
+import { trackWrites, saveState } from './savestate.js?v=2569.11.1-49';
+import { BRAND, VERSION } from './brand.js?v=2569.11.1-49';
+import { mountNav, labelHtml } from './navbar.js?v=2569.11.1-49';
+import { computeAlerts, computeBadges, badge, showAlerts } from './notify.js?v=2569.11.1-49';
+import { openSearch, initSearchKey } from './search.js?v=2569.11.1-49';
+import { openPrefs } from './prefs.js?v=2569.11.1-49';
+import { changeOwnPassword, finishRecovery, forgotPassword } from './password.js?v=2569.11.1-49';
+import { editName, needsThaiName } from './profile-name.js?v=2569.11.1-49';
+import * as home from './views/home.js?v=2569.11.1-49';
+import * as students from './views/students.js?v=2569.11.1-49';
+import * as daily from './views/daily.js?v=2569.11.1-49';
+import * as backdate from './views/backdate.js?v=2569.11.1-49';
+import * as period from './views/period.js?v=2569.11.1-49';
+import * as reports from './views/reports.js?v=2569.11.1-49';
+import * as setup from './views/setup.js?v=2569.11.1-49';
+import * as scores from './views/scores.js?v=2569.11.1-49';
+import * as meals from './views/meals.js?v=2569.11.1-49';
+import * as health from './views/health.js?v=2569.11.1-49';
+import * as traits from './views/traits.js?v=2569.11.1-49';
+import * as remedial from './views/remedial.js?v=2569.11.1-49';
+import { renderStudentCheck } from './views/student-check.js?v=2569.11.1-49';
+import { NAV, MENU_GROUPS, MENU_ORDER, allowedMenus } from './menus.js?v=2569.11.1-49';
+import * as print from './views/print.js?v=2569.11.1-49';
 
 const VIEWS = { home, students, daily, backdate, meals, period, reports, setup, scores, health, traits, remedial, print };
 const root = document.getElementById('app');
@@ -121,7 +122,7 @@ function renderLogin() {
           <div class="tabs"><button data-m="in" class="${mode === 'in' ? 'on' : ''}">เข้าสู่ระบบ</button>
             <button data-m="up" class="${mode === 'up' ? 'on' : ''}">สมัครใช้งาน (ครู)</button></div>
           <form id="f-login">
-            ${mode === 'up' ? '<label>ชื่อ-นามสกุล<input type="text" id="l-name" name="name" required></label>' : ''}
+            ${mode === 'up' ? '<label>ชื่อ-นามสกุล (ภาษาไทย ใช้พิมพ์ในเอกสาร)<input type="text" id="l-name" name="name" required placeholder="เช่น นายวรากร ตรงต่อกิจ"></label>' : ''}
             <label>อีเมล<input type="email" id="l-email" name="email" autocomplete="username" required></label>
             <label>รหัสผ่าน<input type="password" id="l-pass" name="password" minlength="6" autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" required></label>
             <button class="btn btn-primary" type="submit" style="justify-content:center;padding-block:10px">${mode === 'in' ? 'เข้าสู่ระบบ' : 'สมัครใช้งาน'}</button>
@@ -214,6 +215,7 @@ function renderShell(ctx) {
           <span class="live tb-net" id="tb-net"></span>
           <div class="tb-user"><span class="avatar" aria-hidden="true">${esc((name.replace(/^(ครู|นาย|นางสาว|นาง)\s*/, '').replace(/^[เแโใไ]/, '')[0]) || '?')}</span>
             <span class="nm"><b title="${esc(name)}">${esc(name)}</b><small>${ctx.isAdmin ? 'ผู้ดูแลระบบ' : 'ครู'}</small></span>
+            <button class="btn btn-sm" id="btn-name" title="แก้ชื่อของฉัน (ชื่อที่พิมพ์ในเอกสาร)" aria-label="แก้ชื่อของฉัน">${icon('scores')}</button>
             ${db.mode === 'demo' ? '' : `<button class="btn btn-sm" id="btn-pw" title="เปลี่ยนรหัสผ่าน" aria-label="เปลี่ยนรหัสผ่าน">${icon('lock')}</button>`}
             <button class="btn btn-sm" id="logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">${icon('logout')}</button></div>
         </header>
@@ -225,6 +227,7 @@ function renderShell(ctx) {
     ok: MENU_ORDER.filter((v) => ctx.menus.has(v)) });
   $('#logout').addEventListener('click', logout);
   $('#btn-pw')?.addEventListener('click', () => changeOwnPassword(db));
+  $('#btn-name').addEventListener('click', () => renameMe(ctx));
   $('#btn-search').addEventListener('click', () => openSearch(ctx, { logout }));
   $('#btn-prefs').addEventListener('click', openPrefs);
   $('#demo-reset')?.addEventListener('click', async () => { db.resetDemo(); await db.auth.signOut(); boot(); });
@@ -322,6 +325,14 @@ function watchStructure(ctx) {
   structureOffs = STRUCTURE.map((table) => db.subscribe(table, null, later));
 }
 
+// แก้ชื่อตัวเอง → โหลดข้อมูลใหม่ แล้ววาดแถบบน/หน้าปัจจุบันใหม่ (ช่องลงชื่อในรายงานใช้ชื่อใหม่ทันที)
+async function renameMe(ctx, note = '') {
+  if (!await editName(db, ctx.me, { self: true, note })) return;
+  toast('บันทึกชื่อแล้ว');
+  await ctx.refresh().catch(() => {});
+  renderShell(ctx); route(ctx);
+}
+
 async function boot() {
   if (hashHandler) window.removeEventListener('hashchange', hashHandler);
   structureOffs.forEach((f) => { try { f(); } catch { /* */ } }); structureOffs = [];
@@ -350,6 +361,11 @@ async function boot() {
   hashHandler = () => route(ctx);
   window.addEventListener('hashchange', hashHandler);
   route(ctx);
+  // สมัครด้วยชื่อภาษาอังกฤษ/ไม่มีชื่อ → ชวนแก้เป็นภาษาไทย (ถามครั้งเดียวต่อการเปิดแอป)
+  if (needsThaiName(ctx.me) && !sessionStorage.getItem('wl-name-asked')) {
+    sessionStorage.setItem('wl-name-asked', '1');
+    setTimeout(() => renameMe(ctx, 'ชื่อของคุณยังเป็นภาษาอังกฤษ (หรือว่าง) เอกสารที่พิมพ์ เช่น ช่องลงชื่อครูประจำชั้น จะขึ้นตามชื่อนี้ กรุณาแก้เป็นภาษาไทย'), 800);
+  }
 }
 
 db.auth.onChange(() => {});
