@@ -4,8 +4,8 @@
 //  ตาราง: เลขที่ | ชื่อ-สกุล | น้ำหนัก (กก.) | ส่วนสูง (ซม.) | หมายเหตุ · ลงชื่อครูประจำชั้น + ผู้อำนวยการ
 //  ใส่ค่าที่บันทึกในหน้า "น้ำหนัก-ส่วนสูง" ให้เอง หรือเลือก "เว้นว่าง" เพื่อพิมพ์ไปกรอกด้วยมือ
 // =====================================================================
-import { esc, fullName, levelName, thaiDate } from '../util.js?v=2569.11.1-50';
-import { getRoster, inTermList, roundsOfTerm, roundInTerm } from '../data.js?v=2569.11.1-50';
+import { esc, fullName, levelName, thaiDate } from '../util.js?v=2569.11.1-51';
+import { getRoster, dropLeft, inTermList, roundsOfTerm, roundInTerm } from '../data.js?v=2569.11.1-51';
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 // 45.00 → 45 · 45.50 → 45.5
@@ -25,7 +25,7 @@ export const classLabel = (room, rooms = []) =>
 export async function hwFormReport(ctx, room, termNo, { round = null, blank = false } = {}) {
   const rounds = round ? [round] : roundsOfTerm(termNo);
   const term = ctx.terms?.find((t) => t.academic_year === room.academic_year && t.term === Number(termNo)) || { ...ctx.term, term: Number(termNo) };
-  const everyone = await getRoster(ctx.db, room.id, { includeLeft: true });
+  const everyone = dropLeft(ctx, await getRoster(ctx.db, room.id, { includeLeft: true }));
   const ids = everyone.map((s) => s.id);
   const rows = ids.length ? await ctx.db.select('health_measurements', { in: { student_id: ids }, eq: { academic_year: room.academic_year } }) : [];
   const by = new Map(rows.map((r) => [`${r.student_id}|${r.round}`, r]));

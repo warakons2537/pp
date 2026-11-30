@@ -7,10 +7,10 @@
 //  - บันทึกเพิ่มเติม ใส่รายชื่อคนที่ไม่เข้าร่วมให้อัตโนมัติ
 //  - เรื่อง/ผลที่ได้รับ/บันทึกเพิ่มเติม/น่าพอใจ พิมพ์บนหน้ากระดาษได้เลย จำไว้ในเครื่องนี้ (localStorage) ไม่ลงฐานข้อมูล
 // =====================================================================
-import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-50';
-import { getRoster, enrolledOn, termRange } from '../data.js?v=2569.11.1-50';
-import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-50';
-import { termText } from './report-common.js?v=2569.11.1-50';
+import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-51';
+import { getRoster, dropLeft, enrolledOn, termRange } from '../data.js?v=2569.11.1-51';
+import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-51';
+import { termText } from './report-common.js?v=2569.11.1-51';
 
 const DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const NOT_JOIN = { sick: 'ป่วย', leave: 'ลา', absent: 'ขาด' };
@@ -64,7 +64,7 @@ export async function homeroomReport(ctx, room, monday, { sign: withSign = true,
   const days = weekDays(monday);
   const range = termRange(ctx.term);
   const [roster, weekRows, termRows, sd] = await Promise.all([
-    getRoster(ctx.db, room.id, { from: days[0], to: days[4] }),
+    getRoster(ctx.db, room.id, { from: days[0], to: days[4] }).then((r) => dropLeft(ctx, r)),
     ctx.db.select('daily_attendance', { eq: { classroom_id: room.id }, gte: { date: days[0] }, lte: { date: days[4] } }),
     ctx.db.select('daily_attendance', { eq: { classroom_id: room.id }, gte: { date: range.from }, lte: { date: days[4] } }),
     loadSchoolDays(ctx.db, days[0], days[4]),
