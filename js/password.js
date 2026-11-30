@@ -2,7 +2,7 @@
 //  รหัสผ่าน: เปลี่ยนรหัสของตัวเอง · ลืมรหัสผ่าน (ส่งลิงก์ทางอีเมล) · ผู้ดูแลตั้งรหัสใหม่ให้ครู
 //  บัญชีชุดเดียวกับแอปในเครือทุกตัว (Supabase โครงการเดียวกัน) เปลี่ยนที่นี่ใช้ได้ทุกแอป
 // =====================================================================
-import { esc, modal, toast } from './util.js?v=2569.11.1-48';
+import { esc, modal, toast } from './util.js?v=2569.11.1-49';
 
 const fields = `<label>รหัสผ่านใหม่<input type="password" name="pw" minlength="6" maxlength="72" autocomplete="new-password" required></label>
   <label>ยืนยันรหัสผ่านใหม่<input type="password" name="pw2" minlength="6" maxlength="72" autocomplete="new-password" required></label>`;
