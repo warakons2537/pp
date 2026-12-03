@@ -5,17 +5,18 @@
 //  - วันเวร (จ–ศ) กำหนดรายคน คลิกช่อง "วันเวร" เพื่อเปลี่ยน (จำไว้ในเครื่องนี้) · วันเวรที่มาเรียน = ✓ · ช่องวันเวรมีพื้นสีอ่อน
 //  - ป ล ข = จำนวนวันป่วย ลา ขาด ในเดือน · รวม = จำนวนวันที่ทำเวร (วันเวรที่มาเรียน มา/สาย ไม่นับวันหยุด)
 //  - onlyAbsent = เว้นช่องวันที่มาไว้ให้ครูติ๊กเวรเอง (แสดงเฉพาะ ป ล ข)
+//  - แถวสรุปท้ายตาราง: มีเวร (คน) = จำนวนคนที่กำหนดวันเวรตรงวันนั้น · ทำเวร (คน) = จำนวน ✓ ของวันนั้น
 //  - เติมแถวว่างให้เต็มหน้า (ไว้เขียนชื่อเพิ่ม)
 // =====================================================================
-import { esc, iso, fromIso, fullName, daysInMonth, THAI_MONTHS, STATUS } from '../util.js?v=2569.11.1-53';
-import { getRoster, dropLeft } from '../data.js?v=2569.11.1-53';
-import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-53';
-import { classLabel } from './report-hwform.js?v=2569.11.1-53';
+import { esc, iso, fromIso, fullName, daysInMonth, THAI_MONTHS, STATUS } from '../util.js?v=2569.11.1-54';
+import { getRoster, dropLeft } from '../data.js?v=2569.11.1-54';
+import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-54';
+import { classLabel } from './report-hwform.js?v=2569.11.1-54';
 
 const KEY = 'wl-duty';
 const DAYS_KEY = 'wl-duty-days';   // { student_id: 1–5 (จันทร์–ศุกร์) }
 export const DUTY_DAYS = ['', 'จ', 'อ', 'พ', 'พฤ', 'ศ'];
-export const MIN_ROWS = 24;   // แถวทั้งหมดอย่างน้อย (รวมแถวว่าง) ให้เต็มหน้า A4 แนวนอน
+export const MIN_ROWS = 22;   // แถวทั้งหมดอย่างน้อย (รวมแถวว่าง) ให้เต็มหน้า A4 แนวนอน
 
 const loadAreas = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saveAreas = (a) => { try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { /* เครื่องไม่ให้จำค่า */ } };
@@ -58,9 +59,12 @@ export async function dutyReport(ctx, room, ym, { onlyAbsent = false } = {}) {
   const blankDays = days.map((d) => `<td${shade(d)}></td>`).join('');
 
   const dutyDays = loadDutyDays();
+  const sum = { due: days.map(() => 0), done: days.map(() => 0), sick: 0, leave: 0, absent: 0, duty: 0 };
   const body = roster.map((s, i) => {
     const dd = Number(dutyDays[s.id]) || 0;
     const { marks, isDuty, c } = dutyRow((d) => mk.get(`${s.id}|${d}`), days, { onlyAbsent, dutyDay: dd, off });
+    isDuty.forEach((on, j) => { if (on) { sum.due[j]++; if (marks[j] === '✓') sum.done[j]++; } });
+    ['sick', 'leave', 'absent', 'duty'].forEach((k) => { sum[k] += c[k]; });
     return `<tr><td>${s.number ?? i + 1}</td><td class="l">${esc(fullName(s))}</td>
       <td class="dd-pick" data-sid="${esc(s.id)}" data-v="${dd}" title="คลิกเพื่อเลือกวันเวร (จ อ พ พฤ ศ)">${DUTY_DAYS[dd]}</td>
       ${marks.map((x, j) => `<td${off(days[j]) ? ' class="off"' : isDuty[j] ? ' class="dd"' : ''}>${x}</td>`).join('')}
@@ -69,6 +73,11 @@ export async function dutyReport(ctx, room, ym, { onlyAbsent = false } = {}) {
   const blanks = Array.from({ length: Math.max(0, MIN_ROWS - roster.length) }, (_, i) =>
     `<tr><td>${roster.length + i + 1}</td><td class="l"></td><td></td>${blankDays}<td></td><td></td><td></td><td></td><td></td></tr>`).join('');
 
+  const n = (x) => x || '';
+  const totals = `<tfoot>
+      <tr class="duty-sum"><td colspan="3" class="l">มีเวร (คน)</td>${sum.due.map((x, j) => `<td${shade(days[j])}>${n(x)}</td>`).join('')}<td colspan="5"></td></tr>
+      <tr class="duty-sum"><td colspan="3" class="l">ทำเวร (คน)</td>${sum.done.map((x, j) => `<td${shade(days[j])}>${sum.due[j] ? x : ''}</td>`).join('')}
+        <td>${n(sum.sick)}</td><td>${n(sum.leave)}</td><td>${n(sum.absent)}</td><td>${n(sum.duty)}</td><td></td></tr></tfoot>`;
   const area = loadAreas()[room.id] || '';
   const teachers = ctx.homeroomTeachers(room.id);
   const sign = (name, role) => `<div>ลงชื่อ.......................................${esc(role)}<br>(${esc(name || '.......................................')})</div>`;
@@ -81,8 +90,8 @@ export async function dutyReport(ctx, room, ym, { onlyAbsent = false } = {}) {
     <table class="month duty-t"><colgroup><col style="width:7mm"><col style="width:47mm"><col style="width:7mm">${days.map(() => '<col>').join('')}<col style="width:6.5mm"><col style="width:6.5mm"><col style="width:6.5mm"><col style="width:8mm"><col style="width:16mm"></colgroup>
       <thead><tr><th>ที่</th><th>ชื่อ-นามสกุล</th><th class="sm">วัน<br>เวร</th>${days.map((d, i) => `<th${shade(d)}>${i + 1}</th>`).join('')}
         <th>ป</th><th>ล</th><th>ข</th><th>รวม</th><th>หมายเหตุ</th></tr></thead>
-      <tbody>${body}${blanks}</tbody></table>
-    <div class="legend">ช่องวันที่ดึงจากเช็กชื่อประจำวัน: ${onlyAbsent ? '' : '/ = มา · ส = สาย · '}ป = ป่วย · ล = ลา · ข = ขาด · ✓ = มาทำเวร (วันเวรที่มาเรียน) · ช่องแรเงา = เสาร์-อาทิตย์/วันหยุด · รวม = จำนวนวันที่ทำเวร</div>
+      <tbody>${body}${blanks}</tbody>${totals}</table>
+    <div class="legend">ช่องวันที่ดึงจากเช็กชื่อประจำวัน: ${onlyAbsent ? '' : '/ = มา · ส = สาย · '}ป = ป่วย · ล = ลา · ข = ขาด · ✓ = มาทำเวร (วันเวรที่มาเรียน) · ช่องแรเงา = เสาร์-อาทิตย์/วันหยุด · รวม = จำนวนวันที่ทำเวร · แถวล่าง: มีเวร = คนที่มีเวรวันนั้น · ทำเวร = คนที่มาทำเวร (✓) · รวมทั้งเดือนทำเวร ${sum.duty} ครั้ง</div>
     <div class="sign duty-sign">${(teachers.length ? teachers : [{ full_name: '' }]).map((t) => sign(t.full_name, 'ครูประจำชั้น')).join('')}</div>
     <div class="no-print muted duty-hint">คลิกหลังคำว่า "บริเวณ" เพื่อพิมพ์บริเวณ/อาคารที่รับผิดชอบ (จำไว้ในเครื่องนี้ แยกตามห้อง) · คลิกช่อง "วันเวร" ของแต่ละคนเพื่อเลือกวัน จ อ พ พฤ ศ (คลิกซ้ำเพื่อเปลี่ยน จำไว้ในเครื่องนี้)</div>
   </div>`;

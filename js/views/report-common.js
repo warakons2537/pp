@@ -1,4 +1,4 @@
-import { esc } from '../util.js?v=2569.11.1-53';
+import { esc } from '../util.js?v=2569.11.1-54';
 
 // ---------- ส่วนหัว / ลายเซ็น ----------
 export const head = (ctx, title, sub) => `
