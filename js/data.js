@@ -1,4 +1,4 @@
-import { sortByNumber, iso, fromIso } from './util.js?v=2569.11.1-54';
+import { sortByNumber, iso, fromIso } from './util.js?v=2569.11.1-55';
 
 // ---------------------------------------------------------------------
 //  นักเรียนอยู่ในห้องตามวันที่/ภาคเรียน — รองรับนักเรียนย้ายเข้า/ออกกลางปี
@@ -34,7 +34,7 @@ export async function getRoster(db, classroomId, { includeLeft = false, asOf = n
   const byId = Object.fromEntries(sts.map((s) => [s.id, s]));
   return live.filter((e) => byId[e.student_id])
     .map((e) => ({ ...byId[e.student_id], enrollment_id: e.id, number: e.number, enroll_status: e.status,
-      entered_on: e.entered_on, left_on: e.left_on }))
+      entered_on: e.entered_on, left_on: e.left_on, duty_day: e.duty_day }))
     .sort(sortByNumber);
 }
 
@@ -84,7 +84,7 @@ export function termMonths(term) {
 const refCache = {};
 export async function loadGrowthRef(db, set) {
   if (refCache[set]) return refCache[set];
-  const { makeRef } = await import('./assess.js?v=2569.11.1-54');
+  const { makeRef } = await import('./assess.js?v=2569.11.1-55');
   const ref = makeRef(await db.select('growth_reference', { eq: { ref_set: set } }));
   if (ref.size) refCache[set] = ref;            // ตารางว่างไม่เก็บ เผื่อผู้ดูแลระบบเพิ่งโหลดตาราง
   return ref;

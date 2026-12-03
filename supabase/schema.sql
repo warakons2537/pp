@@ -1140,4 +1140,30 @@ end $$;
 revoke execute on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
 
+-- =====================================================================
+-- แบบบันทึกเวรประจำวัน: วันเวรรายคน (enrollments.duty_day) และบริเวณรายห้อง (duty_areas) — เหมือน supabase/duty.sql
+-- =====================================================================
+alter table public.enrollments add column if not exists duty_day smallint;
+alter table public.enrollments drop constraint if exists enrollments_duty_day_chk;
+alter table public.enrollments add constraint enrollments_duty_day_chk check (duty_day between 1 and 5);
+
+create table if not exists public.duty_areas (
+  classroom_id  uuid primary key references public.classrooms(id) on delete cascade,
+  area          text not null default '',
+  updated_at    timestamptz not null default now()
+);
+alter table public.duty_areas enable row level security;
+drop policy if exists duty_areas_read  on public.duty_areas;
+drop policy if exists duty_areas_write on public.duty_areas;
+create policy duty_areas_read  on public.duty_areas for select using (public.is_staff());
+create policy duty_areas_write on public.duty_areas for all
+  using (public.is_admin() or public.is_homeroom_of(classroom_id))
+  with check (public.is_admin() or public.is_homeroom_of(classroom_id));
+do $$ begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin alter publication supabase_realtime add table public.duty_areas;
+    exception when duplicate_object then null; end;
+  end if;
+end $$;
+
 notify pgrst, 'reload schema';
