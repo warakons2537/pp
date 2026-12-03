@@ -1,0 +1,50 @@
+// ทดสอบแบบบันทึกเวรประจำวัน:  node tests/report-duty.test.mjs
+import assert from 'node:assert/strict';
+import { dutyRow, dutyReport, MIN_ROWS } from '../js/views/report-duty.js';
+
+// แถวของนักเรียน: มา/สาย นับรวม · ป ล ข นับแยก · onlyAbsent เว้นช่องมาไว้
+const days = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
+const st = { '2026-11-02': 'present', '2026-11-03': 'late', '2026-11-04': 'sick', '2026-11-05': 'absent' };
+const r = dutyRow((d) => st[d], days);
+assert.deepEqual(r.marks, ['/', 'ส', 'ป', 'ข', '']);
+assert.deepEqual(r.c, { came: 2, sick: 1, leave: 0, absent: 1 });
+assert.deepEqual(dutyRow((d) => st[d], days, { onlyAbsent: true }).marks, ['', '', 'ป', 'ข', '']);
+
+// หน้ากระดาษทั้งหน้า (ฐานข้อมูลจำลอง)
+globalThis.localStorage = { getItem: () => JSON.stringify({ r1: 'ห้องประชุม อาคารฟ้า' }), setItem() {} };
+const roster = [
+  { id: 'a', number: 1, prefix: 'เด็กชาย', first_name: 'ยวดยิ่ง', last_name: 'เฉพาะตรง', gender: 'ช' },
+  { id: 'b', number: 2, prefix: 'เด็กหญิง', first_name: 'กมลวรรณ', last_name: 'พันธุ์ศรี', gender: 'ญ' },
+];
+const rows = [
+  { student_id: 'a', date: '2026-11-02', status: 'present' }, { student_id: 'b', date: '2026-11-02', status: 'leave' },
+  { student_id: 'a', date: '2026-11-03', status: 'absent' }, { student_id: 'b', date: '2026-11-03', status: 'present' },
+];
+const db = { async select(t, q) {
+  if (t === 'enrollments') return roster.map((s) => ({ id: `e${s.id}`, student_id: s.id, number: s.number, status: 'active' }));
+  if (t === 'students') return roster;
+  if (t === 'daily_attendance') return rows.filter((x) => x.date >= q.gte.date && x.date <= q.lte.date);
+  if (t === 'school_days') return [{ day: '2026-11-27', name: 'วันกีฬาสี', kind: 'holiday' }];
+  return [];
+} };
+const room = { id: 'r1', level: 'ม.2', room: 1, academic_year: 2569 };
+const ctx = { db, classrooms: [room], settings: { school_name: 'บ้านวังลึก(ยุวนาฏชนูทิศ)' }, homeroomTeachers: () => [{ full_name: 'นายครู ประจำชั้น' }] };
+const html = await dutyReport(ctx, room, '2026-10');   // พฤศจิกายน 2569 (m0 = 10)
+assert.match(html, /โรงเรียนบ้านวังลึก\(ยุวนาฏชนูทิศ\)/);
+assert.match(html, /ห้องประชุม อาคารฟ้า/);
+assert.match(html, /\(นักเรียนชั้นมัธยมศึกษาปีที่ 2\)/);
+assert.match(html, /เดือน <b>พฤศจิกายน<\/b> พ\.ศ\. <b>2569<\/b>/);
+assert.match(html, /เด็กชายยวดยิ่ง เฉพาะตรง/);
+assert.equal((html.match(/<th(?: class="off")?>\d+<\/th>/g) || []).length, 30);   // 30 วัน
+assert.equal((html.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g) || []).length, MIN_ROWS);   // เติมแถวว่างเต็มหน้า
+// a: มา 1 · ขาด 1 → ป ล ข = '', '', 1 · รวม 1
+assert.match(html, /<td>\/<\/td><td>ข<\/td>/);
+assert.match(html, /<td><\/td><td><\/td><td>1<\/td><td>1<\/td><td><\/td><\/tr>/);
+// วันหยุด 27 พ.ย. และเสาร์ 7 พ.ย. แรเงา
+assert.match(html, /<th class="off">27<\/th>/);
+assert.match(html, /<th class="off">7<\/th>/);
+assert.match(html, /นายครู ประจำชั้น/);
+// แสดงเฉพาะ ป ล ข
+const abs = await dutyReport(ctx, room, '2026-10', { onlyAbsent: true });
+assert.ok(!/<td>\/<\/td>/.test(abs) && /<td>ล<\/td>/.test(abs));
+console.log('report-duty ok');
