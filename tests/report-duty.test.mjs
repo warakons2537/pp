@@ -1,17 +1,25 @@
 // ทดสอบแบบบันทึกเวรประจำวัน:  node tests/report-duty.test.mjs
 import assert from 'node:assert/strict';
-import { dutyRow, dutyReport, MIN_ROWS } from '../js/views/report-duty.js';
+import { dutyRow, dutyReport, MIN_ROWS, nextDutyDay } from '../js/views/report-duty.js';
 
 // แถวของนักเรียน: มา/สาย นับรวม · ป ล ข นับแยก · onlyAbsent เว้นช่องมาไว้
 const days = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
 const st = { '2026-11-02': 'present', '2026-11-03': 'late', '2026-11-04': 'sick', '2026-11-05': 'absent' };
 const r = dutyRow((d) => st[d], days);
 assert.deepEqual(r.marks, ['/', 'ส', 'ป', 'ข', '']);
-assert.deepEqual(r.c, { came: 2, sick: 1, leave: 0, absent: 1 });
+assert.deepEqual(r.c, { came: 2, sick: 1, leave: 0, absent: 1, duty: 0 });
+// วันเวร: อังคาร (2) → 3 พ.ย. สาย = ทำเวร ✓ · พุธ (3) ป่วย = ไม่นับ · วันหยุดไม่ใช่วันเวร
+const tue = dutyRow((d) => st[d], days, { dutyDay: 2 });
+assert.deepEqual(tue.marks, ['/', '✓', 'ป', 'ข', '']); assert.equal(tue.c.duty, 1);
+assert.deepEqual(tue.isDuty, [false, true, false, false, false]);
+assert.equal(dutyRow((d) => st[d], days, { dutyDay: 3 }).c.duty, 0);
+assert.equal(dutyRow((d) => st[d], days, { dutyDay: 2, off: (d) => d === '2026-11-03' }).c.duty, 0);
+assert.deepEqual([0, 1, 4, 5].map(nextDutyDay), [1, 2, 5, 0]);
 assert.deepEqual(dutyRow((d) => st[d], days, { onlyAbsent: true }).marks, ['', '', 'ป', 'ข', '']);
 
 // หน้ากระดาษทั้งหน้า (ฐานข้อมูลจำลอง)
-globalThis.localStorage = { getItem: () => JSON.stringify({ r1: 'ห้องประชุม อาคารฟ้า' }), setItem() {} };
+const store = { 'wl-duty': JSON.stringify({ r1: 'ห้องประชุม อาคารฟ้า' }), 'wl-duty-days': JSON.stringify({ a: 1 }) };   // a ทำเวรวันจันทร์
+globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem() {} };
 const roster = [
   { id: 'a', number: 1, prefix: 'เด็กชาย', first_name: 'ยวดยิ่ง', last_name: 'เฉพาะตรง', gender: 'ช' },
   { id: 'b', number: 2, prefix: 'เด็กหญิง', first_name: 'กมลวรรณ', last_name: 'พันธุ์ศรี', gender: 'ญ' },
@@ -37,9 +45,14 @@ assert.match(html, /เดือน <b>พฤศจิกายน<\/b> พ\.ศ
 assert.match(html, /เด็กชายยวดยิ่ง เฉพาะตรง/);
 assert.equal((html.match(/<th(?: class="off")?>\d+<\/th>/g) || []).length, 30);   // 30 วัน
 assert.equal((html.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g) || []).length, MIN_ROWS);   // เติมแถวว่างเต็มหน้า
-// a: มา 1 · ขาด 1 → ป ล ข = '', '', 1 · รวม 1
-assert.match(html, /<td>\/<\/td><td>ข<\/td>/);
+// a: เวรวันจันทร์ 2 พ.ย. มา = ✓ · 3 พ.ย. ขาด → ป ล ข = '', '', 1 · รวม (วันที่ทำเวร) 1
+assert.match(html, /data-sid="a" data-v="1"[^>]*>จ<\/td>/);
+assert.match(html, /<td class="dd">✓<\/td>\s*<td>ข<\/td>|<td class="dd">✓<\/td><td>ข<\/td>/);
 assert.match(html, /<td><\/td><td><\/td><td>1<\/td><td>1<\/td><td><\/td><\/tr>/);
+// b ยังไม่กำหนดวันเวร: รวมว่าง
+assert.match(html, /data-sid="b" data-v="0"[^>]*><\/td>/);
+assert.match(html, /<td>1<\/td><td><\/td><td><\/td><td><\/td><\/tr>/);
+assert.equal((html.match(/class="dd"/g) || []).length, 5);   // จันทร์ พ.ย. 2569: 2 9 16 23 30
 // วันหยุด 27 พ.ย. และเสาร์ 7 พ.ย. แรเงา
 assert.match(html, /<th class="off">27<\/th>/);
 assert.match(html, /<th class="off">7<\/th>/);
