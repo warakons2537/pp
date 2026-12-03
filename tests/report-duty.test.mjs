@@ -1,6 +1,6 @@
 // ทดสอบแบบบันทึกเวรประจำวัน:  node tests/report-duty.test.mjs
 import assert from 'node:assert/strict';
-import { dutyRow, dutyReport, MIN_ROWS, nextDutyDay } from '../js/views/report-duty.js';
+import { dutyRow, dutyReport, MIN_ROWS, nextDutyDay, wireDuty } from '../js/views/report-duty.js';
 
 // แถวของนักเรียน: มา/สาย นับรวม · ป ล ข นับแยก · onlyAbsent เว้นช่องมาไว้
 const days = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06'];
@@ -46,11 +46,11 @@ assert.match(html, /เด็กชายยวดยิ่ง เฉพาะ�
 assert.equal((html.match(/<th(?: class="off")?>\d+<\/th>/g) || []).length, 30);   // 30 วัน
 assert.equal((html.match(/<tbody>[\s\S]*<\/tbody>/)[0].match(/<tr>/g) || []).length, MIN_ROWS);   // เติมแถวว่างเต็มหน้า
 // a: เวรวันจันทร์ 2 พ.ย. มา = ✓ · 3 พ.ย. ขาด → ป ล ข = '', '', 1 · รวม (วันที่ทำเวร) 1
-assert.match(html, /data-sid="a" data-v="1"[^>]*>จ<\/td>/);
+assert.match(html, /data-sid="a" data-eid="ea" data-v="1"[^>]*>จ<\/td>/);
 assert.match(html, /<td class="dd">✓<\/td>\s*<td>ข<\/td>|<td class="dd">✓<\/td><td>ข<\/td>/);
 assert.match(html, /<td><\/td><td><\/td><td>1<\/td><td>1<\/td><td><\/td><\/tr>/);
 // b ยังไม่กำหนดวันเวร: รวมว่าง
-assert.match(html, /data-sid="b" data-v="0"[^>]*><\/td>/);
+assert.match(html, /data-sid="b" data-eid="eb" data-v="0"[^>]*><\/td>/);
 assert.match(html, /<td>1<\/td><td><\/td><td><\/td><td><\/td><\/tr>/);
 assert.equal((html.match(/class="dd"/g) || []).length, 5);   // จันทร์ พ.ย. 2569: 2 9 16 23 30
 // วันหยุด 27 พ.ย. และเสาร์ 7 พ.ย. แรเงา
@@ -67,4 +67,36 @@ assert.match(html, /รวมทั้งเดือนทำเวร 1 คร
 // แสดงเฉพาะ ป ล ข
 const abs = await dutyReport(ctx, room, '2026-10', { onlyAbsent: true });
 assert.ok(!/<td>\/<\/td>/.test(abs) && /<td>ล<\/td>/.test(abs));
+assert.match(html, /data-store="local"/);   // ยังไม่ได้รัน duty.sql = จำไว้ในเครื่อง
+assert.match(html, /supabase\/duty\.sql/);
+
+// ---------- ฐานข้อมูล (รัน duty.sql แล้ว): enrollments.duty_day + duty_areas ----------
+{
+  const enr = roster.map((x) => ({ id: `e${x.id}`, student_id: x.id, number: x.number, status: 'active', duty_day: x.id === 'b' ? 2 : null }));
+  const areas = [];
+  const calls = [];
+  const saved = { 'wl-duty': JSON.stringify({ r1: 'ลานหน้าเสาธง' }), 'wl-duty-days': JSON.stringify({ a: 1 }) };
+  globalThis.localStorage = { getItem: (k) => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; } };
+  const db3 = { ...db,
+    async select(t, q) { if (t === 'enrollments') return enr.map((e) => ({ ...e })); if (t === 'duty_areas') return areas.filter((r) => r.classroom_id === q.eq.classroom_id); return db.select(t, q); },
+    async update(t, m, patch) { calls.push([t, m, patch]); const r = enr.find((e) => e.id === m.id); Object.assign(r, patch); return [r]; },
+    async upsert(t, rows) { calls.push([t, rows]); areas.push(...rows); return rows; } };
+  const h = await dutyReport({ ...ctx, db: db3 }, room, '2026-10');
+  assert.match(h, /data-store="db"/);
+  // ค่าที่เคยจำไว้ในเครื่องย้ายขึ้นฐานข้อมูล แล้วลบออกจากเครื่อง
+  assert.deepEqual(calls[0], ['enrollments', { id: 'ea' }, { duty_day: 1 }]);
+  assert.deepEqual(calls[1], ['duty_areas', [{ classroom_id: 'r1', area: 'ลานหน้าเสาธง' }]]);
+  assert.deepEqual(JSON.parse(saved['wl-duty-days']), {}); assert.deepEqual(JSON.parse(saved['wl-duty']), {});
+  assert.match(h, /ลานหน้าเสาธง/);
+  assert.match(h, /data-sid="a" data-eid="ea" data-v="1"[^>]*>จ</);
+  assert.match(h, /data-sid="b" data-eid="eb" data-v="2"[^>]*>อ</);   // b เวรวันอังคาร จากฐานข้อมูล
+  // คลิกช่องวันเวร → บันทึกลงฐานข้อมูล (จ → อ)
+  let clicked = null; let redrawn = 0;
+  const td = { dataset: { sid: 'a', eid: 'ea', v: '1' }, addEventListener: (ev, fn) => { clicked = fn; } };
+  const paper = { querySelector: () => ({ dataset: { store: 'db' } }), querySelectorAll: (sel) => (sel === '.dd-pick' ? [td] : []) };
+  wireDuty(paper, { db: db3 }, () => { redrawn++; });
+  await clicked();
+  assert.deepEqual(calls.at(-1), ['enrollments', { id: 'ea' }, { duty_day: 2 }]);
+  assert.equal(redrawn, 1);
+}
 console.log('report-duty ok');
