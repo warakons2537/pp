@@ -534,6 +534,8 @@ table.reg { border-collapse: collapse; font-size: .86rem; font-variant-numeric: 
 .a4 table.duty-t .dd-pick { cursor: pointer; font-weight: 700; }
 .a4 table.duty-t .dd-pick:hover { background: #fffbe6; }
 .a4 table.duty-t th.sm { font-size: 10.5px; line-height: 1.05; }
+.a4 table.duty-t tfoot td { height: 5.6mm; font-weight: 700; }
+.a4 table.duty-t tr.duty-sum td.l { padding-left: 2mm; }
 .a4 table.duty-t .off { background: #e6e6e6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .a4 .duty-sign { margin-top: 4mm; }
 .a4 .duty-hint { margin-top: 2mm; font-size: 12px; }

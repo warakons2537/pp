@@ -57,6 +57,13 @@ assert.equal((html.match(/class="dd"/g) || []).length, 5);   // จันทร�
 assert.match(html, /<th class="off">27<\/th>/);
 assert.match(html, /<th class="off">7<\/th>/);
 assert.match(html, /นายครู ประจำชั้น/);
+// แถวสรุป: มีเวร = a (จันทร์) 5 วัน · ทำเวร = 2 พ.ย. 1 คน · 9 พ.ย. ยังไม่เช็กชื่อ = 0 · รวมทั้งเดือน 1 ครั้ง
+const foot = html.match(/<tfoot>[\s\S]*<\/tfoot>/)[0];
+const [due, done] = foot.split('</tr>');
+assert.equal((due.match(/<td>1<\/td>/g) || []).length, 5);
+assert.match(done, /ทำเวร \(คน\)<\/td><td class="off"><\/td><td>1<\/td>/);
+assert.match(done, /<td><\/td><td>1<\/td><td>1<\/td><td>1<\/td><td><\/td>$/);
+assert.match(html, /รวมทั้งเดือนทำเวร 1 ครั้ง/);
 // แสดงเฉพาะ ป ล ข
 const abs = await dutyReport(ctx, room, '2026-10', { onlyAbsent: true });
 assert.ok(!/<td>\/<\/td>/.test(abs) && /<td>ล<\/td>/.test(abs));
