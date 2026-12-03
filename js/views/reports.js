@@ -1,18 +1,19 @@
 import { esc, $, options, roomName, fullName, levelName, iso, fromIso, daysInMonth, thaiDate, todayIso,
-  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-51';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-51';
-import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-51';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-51';
-import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-51';
-import { mealsReport } from './report-meals.js?v=2569.11.1-51';
-import { remedialReport } from './report-remedial.js?v=2569.11.1-51';
-import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-51';
-import { hwFormReport } from './report-hwform.js?v=2569.11.1-51';
-import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-51';
-import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-51';
+  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-52';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-52';
+import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-52';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-52';
+import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-52';
+import { mealsReport } from './report-meals.js?v=2569.11.1-52';
+import { remedialReport } from './report-remedial.js?v=2569.11.1-52';
+import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-52';
+import { hwFormReport } from './report-hwform.js?v=2569.11.1-52';
+import { dutyReport, wireDuty } from './report-duty.js?v=2569.11.1-52';
+import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-52';
+import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-52';
 
-const pref = { tab: 'month', room: null, ym: null, course: null, round: null, wk: null, wk2: null, hwAll: true, hwBlank: false };   // wk–wk2 = ช่วงสัปดาห์ (วันจันทร์) ของโฮมรูม · hwAll/hwBlank = แบบบันทึกน้ำหนัก-ส่วนสูง   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
-const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', homeroom: 'บันทึกกิจกรรมโฮมรูม', meals: 'อาหารกลางวันประจำเดือน',
+const pref = { tab: 'month', room: null, ym: null, course: null, round: null, wk: null, wk2: null, hwAll: true, hwBlank: false, dutyAbsentOnly: false };   // wk–wk2 = ช่วงสัปดาห์ (วันจันทร์) ของโฮมรูม · hwAll/hwBlank = แบบบันทึกน้ำหนัก-ส่วนสูง   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
+const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', homeroom: 'บันทึกกิจกรรมโฮมรูม', duty: 'เวรประจำวัน', meals: 'อาหารกลางวันประจำเดือน',
   p5: 'ปพ.5 รายวิชา', grades: 'ผลการเรียนรายชั้น', remedial: 'ติดตามแก้ 0 ร มส (ม.)', achieve: 'สรุปผลสัมฤทธิ์', growth: 'น้ำหนัก-ส่วนสูงรายภาค', hwform: 'ตารางบันทึกน้ำหนัก-ส่วนสูง', nutrition: 'ภาวะโภชนาการ', traitsum: 'คุณลักษณะ/กิจกรรม' };
 const COURSE_TABS = ['course', 'p5'];
 // ซ่อนนักเรียนที่ย้ายออกแล้วจากรายงานทุกฉบับ (ค่าเริ่มต้น = ซ่อน) จำไว้ในเครื่องนี้
@@ -48,18 +49,19 @@ export async function render(el, ctx) {
       ${COURSE_TABS.includes(pref.tab)
         ? `<label class="field">วิชา<select id="course">${options(courses, pref.course, ctx.courseLabel)}</select></label>`
         : roomPicker ? `<label class="field">ห้อง<select id="room">${options(rooms, pref.room, (r) => `ห้อง ${roomName(r)}`)}</select></label>` : ''}
-      ${['month', 'meals'].includes(pref.tab) ? `<label class="field">เดือน<select id="ym">${months.map((m) => `<option value="${m.y}-${m.m0}" ${pref.ym === `${m.y}-${m.m0}` ? 'selected' : ''}>${THAI_MONTHS[m.m0]} ${m.y + 543}</option>`).join('')}</select></label>` : ''}
+      ${['month', 'meals', 'duty'].includes(pref.tab) ? `<label class="field">เดือน<select id="ym">${months.map((m) => `<option value="${m.y}-${m.m0}" ${pref.ym === `${m.y}-${m.m0}` ? 'selected' : ''}>${THAI_MONTHS[m.m0]} ${m.y + 543}</option>`).join('')}</select></label>` : ''}
       ${pref.tab === 'homeroom' ? `<label class="field">ตั้งแต่สัปดาห์<select id="wk">${weekOpts(pref.wk)}</select></label>
         <label class="field">ถึงสัปดาห์<select id="wk2">${weekOpts(pref.wk2)}</select></label>` : ''}
       ${['nutrition', 'growth', 'hwform'].includes(pref.tab) ? `<label class="field">ภาคเรียน<select id="hterm">${[1, 2].map((n) => `<option value="${n}" ${termOfRound(pref.round) === n ? 'selected' : ''}>ภาคเรียนที่ ${n}</option>`).join('')}</select></label>
         ${pref.tab === 'nutrition' ? `<label class="field">ครั้งที่<select id="round">${roundsOfTerm(termOfRound(pref.round)).map((n) => `<option value="${n}" ${pref.round === n ? 'selected' : ''}>ครั้งที่ ${roundInTerm(n)}</option>`).join('')}</select></label>` : ''}
         ${pref.tab === 'hwform' ? `<label class="field">ครั้งที่<select id="hwround"><option value="all" ${pref.hwAll ? 'selected' : ''}>ทุกครั้ง (4 หน้า)</option>${roundsOfTerm(termOfRound(pref.round)).map((n) => `<option value="${n}" ${!pref.hwAll && pref.round === n ? 'selected' : ''}>ครั้งที่ ${roundInTerm(n)}</option>`).join('')}</select></label>
           <label class="field" style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="hwblank" ${pref.hwBlank ? 'checked' : ''}>เว้นว่าง (พิมพ์ไปกรอกเอง)</label>` : ''}` : ''}
+      ${pref.tab === 'duty' ? `<label class="field" style="flex-direction:row;align-items:center;gap:6px" title="เว้นช่องวันที่มาเรียนไว้ให้ติ๊กการทำเวรเอง"><input type="checkbox" id="dutyabs" ${pref.dutyAbsentOnly ? 'checked' : ''}>แสดงเฉพาะ ป ล ข</label>` : ''}
       <label class="field" style="flex-direction:row;align-items:center;gap:6px" title="ไม่แสดงนักเรียนที่ตั้งสถานะ &quot;ย้ายออก&quot; ไว้ในหน้านักเรียน ในรายงานทุกฉบับ"><input type="checkbox" id="hide-left" ${hideLeft() ? 'checked' : ''}>ซ่อนนักเรียนที่ย้ายออกแล้ว</label>
       <button class="btn btn-primary" id="print">พิมพ์ / บันทึก PDF</button>
       ${inFrame ? '<span class="print-note muted">หน้าทดลองนี้เปิดหน้าต่างพิมพ์ไม่ได้ เมื่อติดตั้งแอปจริงจะพิมพ์ได้ทันที</span>' : ''}
     </div></div>
-    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'homeroom', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'hwform', 'nutrition', 'traitsum']]]
+    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'homeroom', 'duty', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'hwform', 'nutrition', 'traitsum']]]
     .map(([label, ic, keys]) => ({ label, icon: ic, tabs: keys.map((k) => ({ key: k, label: esc(TABS[k]) })) })), pref.tab, 'tab', 'no-print')}
     ${lo ? listControls(rooms, lo) : ''}
     <div class="card print-area" style="background:var(--paper)"><div class="a4-scroll" id="paper"><p class="muted">กำลังจัดหน้า…</p></div></div>`;
@@ -73,6 +75,7 @@ export async function render(el, ctx) {
   $('#wk2', el)?.addEventListener('change', (e) => { pref.wk2 = e.target.value; render(el, ctx); });
   $('#hterm', el)?.addEventListener('change', (e) => { pref.round = roundsOfTerm(e.target.value)[0]; render(el, ctx); });
   $('#hwround', el)?.addEventListener('change', (e) => { pref.hwAll = e.target.value === 'all'; if (!pref.hwAll) pref.round = Number(e.target.value); render(el, ctx); });
+  $('#dutyabs', el)?.addEventListener('change', (e) => { pref.dutyAbsentOnly = e.target.checked; render(el, ctx); });
   $('#hwblank', el)?.addEventListener('change', (e) => { pref.hwBlank = e.target.checked; render(el, ctx); });
   $('#round', el)?.addEventListener('change', (e) => { pref.round = Number(e.target.value); render(el, ctx); });
   $('#hide-left', el).addEventListener('change', (e) => { try { localStorage.setItem(HIDE_KEY, e.target.checked ? '1' : '0'); } catch { /* */ } render(el, ctx); });
@@ -83,6 +86,7 @@ export async function render(el, ctx) {
   const room = ctx.classroomById[pref.room];
   if (pref.tab === 'month') paper.innerHTML = await monthReport(rc, room);
   else if (pref.tab === 'homeroom') { paper.innerHTML = await homeroomPages(rc, room, weeksBetween(weeks, pref.wk, pref.wk2)); wireHomeroom(paper); }
+  else if (pref.tab === 'duty') { paper.innerHTML = await dutyReport(rc, room, pref.ym, { onlyAbsent: pref.dutyAbsentOnly }); wireDuty(paper); }
   else if (pref.tab === 'meals') paper.innerHTML = await mealsReport(rc, room, pref.ym);
   else if (pref.tab === 'term') paper.innerHTML = await termReport(rc, room, months);
   else if (pref.tab === 'course') paper.innerHTML = pref.course ? await courseReport(rc, ctx.courseById[pref.course]) : '<div class="empty">ยังไม่มีรายวิชา</div>';
