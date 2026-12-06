@@ -860,3 +860,28 @@ table.reg { border-collapse: collapse; font-size: .86rem; font-variant-numeric: 
   .reg.hgrid td.c-prev:empty { display: none; }
   .reg.hgrid .m-only { display: inline; }
 }
+
+/* ===== เอฟเฟกต์เคลื่อนไหว (แนว Magic UI) — ใช้ที่หน้าแรก, ตัวช่วยอยู่ใน js/fx.js ===== */
+/* Blur Fade: การ์ดเลือนเข้า ทีละใบตาม --i */
+.fx-fade { animation: fx-fade .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 80ms); }
+@keyframes fx-fade { from { opacity: 0; filter: blur(6px); transform: translateY(10px); } }
+/* Animated List: รายการงานค้างเลื่อนเข้าทีละแถว */
+.fx-in { animation: fx-in .4s ease-out both; animation-delay: calc(var(--i, 0) * 70ms + 60ms); }
+@keyframes fx-in { from { opacity: 0; transform: translateX(-12px) scale(.98); } }
+/* Dot Pattern: ลายจุดจางๆ บนแถบต้อนรับ */
+.welcome.fx-dots, .fx-dots { background-image: radial-gradient(color-mix(in srgb, currentColor 16%, transparent) 1.2px, transparent 1.4px); background-size: 16px 16px; }
+/* Ripple: วงคลื่นตอนแตะ */
+.fx-rip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.fx-rip i { position: absolute; border-radius: 50%; background: currentColor; opacity: .18; transform: scale(0); animation: fx-rip .55s ease-out forwards; }
+@keyframes fx-rip { to { transform: scale(1); opacity: 0; } }
+/* Circular Progress: วงกลมร้อยละมาเรียนวันนี้ */
+.room-card .room-id { display: flex; align-items: center; gap: 12px; }
+.fx-ring { --p: 0; position: relative; width: 52px; height: 52px; flex: none; display: grid; place-items: center; }
+.fx-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.fx-ring circle { fill: none; stroke: var(--rule); stroke-width: 5; }
+.fx-ring circle.v { stroke: var(--green); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p)); transition: stroke-dashoffset 1s cubic-bezier(.2, .7, .2, 1); }
+.fx-ring:not([data-p]) circle.v { stroke: none; }
+.fx-ring.low circle.v { stroke: var(--red); }
+.fx-ring b { font-size: .78rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .fx-fade, .fx-in { animation: none; } .fx-ring circle.v { transition: none; } }
+@media print { .fx-fade, .fx-in { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; } .fx-rip { display: none; } }

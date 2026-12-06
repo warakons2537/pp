@@ -3,14 +3,14 @@
 //  บันทึกคะแนนรายข้อใน assess_detail แล้วเขียนผลสรุปรายข้อลง trait_scores ให้อัตโนมัติ
 //  (ปพ.6 และแท็บสรุปเดิมจึงได้ผลเดียวกัน)
 // =====================================================================
-import { esc, $, toast, modal, fullName, levelName, roomName } from '../util.js?v=2569.11.1-55';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-55';
-import { attachSheet } from '../sheet.js?v=2569.11.1-55';
-import { attachGrid } from '../grid.js?v=2569.11.1-55';
-import { TRAITS, SUBS, subResult, traitResult, traitOverall, LV4, COMPETENCIES, compResult, compOverall, COMP_LV, FORMS } from '../assess-forms.js?v=2569.11.1-55';
-import { traitWorkbook, competencyWorkbook } from '../assess-export.js?v=2569.11.1-55';
-import { buildXlsx, downloadBytes } from '../xlsx-write.js?v=2569.11.1-55';
-import { sheetName as stuName } from '../achievement.js?v=2569.11.1-55';
+import { esc, $, toast, modal, fullName, levelName, roomName } from '../util.js?v=2569.11.1-56';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-56';
+import { attachSheet } from '../sheet.js?v=2569.11.1-56';
+import { attachGrid } from '../grid.js?v=2569.11.1-56';
+import { TRAITS, SUBS, subResult, traitResult, traitOverall, LV4, COMPETENCIES, compResult, compOverall, COMP_LV, FORMS } from '../assess-forms.js?v=2569.11.1-56';
+import { traitWorkbook, competencyWorkbook } from '../assess-export.js?v=2569.11.1-56';
+import { buildXlsx, downloadBytes } from '../xlsx-write.js?v=2569.11.1-56';
+import { sheetName as stuName } from '../achievement.js?v=2569.11.1-56';
 
 const pref = { trait8: '1.1', competency5: '1' };
 const chip = (label, lv) => `<span class="chip ${lv === 0 ? 'chip-bad' : lv === 3 ? 'chip-ok' : 'chip-info'}">${esc(label)}</span>`;
