@@ -885,3 +885,17 @@ table.reg { border-collapse: collapse; font-size: .86rem; font-variant-numeric: 
 .fx-ring b { font-size: .78rem; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .fx-fade, .fx-in { animation: none; } .fx-ring circle.v { transition: none; } }
 @media print { .fx-fade, .fx-in { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; } .fx-rip { display: none; } }
+/* แถบตัวกรองแถวเดียว + ไฮไลต์เลื่อน (.g-seg ใส่โดย js/fx.js; ไม่มี JS = ปุ่มแบบเดิม) */
+.g-chips.g-seg { position: relative; flex-wrap: nowrap; gap: 2px; padding: 4px; width: max-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
+  border: 1px solid var(--g-border); border-radius: 999px; background: var(--g-card); }
+.g-chips.g-seg::-webkit-scrollbar { display: none; }
+.g-seg .g-chip { position: relative; z-index: 1; flex: none; white-space: nowrap; min-height: 44px; padding: 0 16px; border-color: transparent; background: transparent; }
+.g-seg .g-chip:hover { border-color: transparent; }
+.g-seg .g-chip[aria-pressed="true"] { background: transparent; border-color: transparent; }
+.g-seg-ind { position: absolute; top: 4px; bottom: 4px; left: 0; z-index: 0; border-radius: 999px; background: var(--g-primary); opacity: 0; pointer-events: none;
+  transition: transform .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s; }
+/* ปุ่มคำสั่งหน้านักเรียน: แถวเดียว ล้นจอปัดซ้าย-ขวา */
+.wl-g .g-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 4px; }
+.wl-g .g-toolbar::-webkit-scrollbar { display: none; }
+.wl-g .g-toolbar > * { flex: none; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .g-seg-ind { transition: none; } }

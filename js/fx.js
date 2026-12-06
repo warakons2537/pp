@@ -42,3 +42,42 @@ export function ripple(root, sel = '.btn, .apps a, .todo a') {
   root.addEventListener('pointerdown', on);
   return () => root.removeEventListener('pointerdown', on);
 }
+
+// แถบตัวกรองแบบแถวเดียว (.g-chips) มีไฮไลต์เลื่อนไปหาปุ่มที่เลือก
+// ติดตั้งครั้งเดียวที่ #view: เฝ้าดูการวาดหน้าใหม่และการเปลี่ยน aria-pressed แล้วเลื่อนไฮไลต์ตาม
+// จำตำแหน่งเดิมต่อแถบ (หน้าที่วาดใหม่ทั้งหน้าก็ยังเห็นไฮไลต์เลื่อนจากที่เดิม)
+const segPos = new Map();
+const segDone = new WeakSet();
+function place(ind, p, anim) {
+  ind.style.transition = anim ? '' : 'none';
+  ind.style.opacity = 1; ind.style.width = `${p.w}px`; ind.style.transform = `translateX(${p.x}px)`;
+  if (!anim) void ind.offsetWidth;   // ให้ตำแหน่งเริ่มต้นมีผลก่อน แล้วครั้งต่อไปจึงเลื่อน
+}
+function segUpdate(view) {
+  view.querySelectorAll('.g-chips').forEach((g, n) => {
+    g.classList.add('g-seg');
+    const key = `${location.hash.split('?')[0]}|${g.getAttribute('aria-label') || n}`;
+    let ind = g.querySelector(':scope > .g-seg-ind');
+    if (!ind) {
+      ind = document.createElement('span'); ind.className = 'g-seg-ind'; ind.setAttribute('aria-hidden', 'true');
+      g.prepend(ind);
+      const prev = segPos.get(key); if (prev) place(ind, prev, false);
+    }
+    const on = g.querySelector('.g-chip[aria-pressed="true"]');
+    if (!on) { ind.style.opacity = 0; return; }
+    const p = { x: on.offsetLeft, w: on.offsetWidth };
+    place(ind, p, !still()); segPos.set(key, p);
+    if (on.offsetLeft < g.scrollLeft || on.offsetLeft + on.offsetWidth > g.scrollLeft + g.clientWidth)
+      g.scrollTo({ left: Math.max(0, on.offsetLeft - 8), behavior: still() ? 'auto' : 'smooth' });
+  });
+}
+export function segInit(view) {
+  if (!view || segDone.has(view)) return;
+  segDone.add(view);
+  let raf = 0;
+  const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => segUpdate(view)); };
+  new MutationObserver(run).observe(view, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+  addEventListener('resize', run);
+  document.fonts?.ready.then(run);
+  run();
+}
