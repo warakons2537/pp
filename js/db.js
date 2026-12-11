@@ -2,9 +2,9 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-55';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-55';
-import { seedDemo } from './demo-data.js?v=2569.11.1-55';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-57';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-57';
+import { seedDemo } from './demo-data.js?v=2569.11.1-57';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -150,6 +150,7 @@ function demoDb() {
     item_scores: ['item_id', 'student_id'], course_results: ['course_id', 'student_id'],
     trait_scores: ['term_id', 'student_id', 'kind', 'item_no'], activity_results: ['term_id', 'student_id', 'activity'],
     homeroom_comments: ['term_id', 'student_id'], assess_detail: ['term_id', 'student_id', 'form', 'code'], growth_reference: ['ref_set', 'sex', 'basis', 'key', 'measure'],
+    pp_roles: ['user_id', 'role'],
   };
   const pk = (t) => PK[t] || ['id'];
   const sameRow = (t, a, b) => pk(t).every((k) => a[k] === b[k]);

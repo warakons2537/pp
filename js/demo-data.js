@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับโหมดทดลอง (ชื่อทั้งหมดสมมติ)
-import { EXCEL_AGE, EXCEL_HT } from './data/growth-excel.js?v=2569.11.1-55';
-import { excelRefToRows } from './assess.js?v=2569.11.1-55';
+import { EXCEL_AGE, EXCEL_HT } from './data/growth-excel.js?v=2569.11.1-57';
+import { excelRefToRows } from './assess.js?v=2569.11.1-57';
 export function seedDemo() {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -144,6 +144,7 @@ export function seedDemo() {
   return {
     health_measurements, trait_scores, activity_results, homeroom_comments, growth_reference: excelRefToRows(EXCEL_AGE, EXCEL_HT),
     assessment_items, item_scores, course_results, remedial_cases,
+    pp_roles: [{ user_id: 'u-admin', role: 'academic' }],
     profiles, terms, classrooms, classroom_teachers, students, student_private, enrollments,
     subjects, courses, course_teachers, daily_attendance, period_attendance, behavior_notes: [],
     school_settings: [{ id: 1, school_name: 'ตัวอย่างวิทยา', score_rounding: 'floor', growth_ref_set: 'excel', school_code: '00000000',
