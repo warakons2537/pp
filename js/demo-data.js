@@ -1,6 +1,6 @@
 // ข้อมูลตัวอย่างสำหรับโหมดทดลอง (ชื่อทั้งหมดสมมติ)
-import { EXCEL_AGE, EXCEL_HT } from './data/growth-excel.js?v=2569.11.1-59';
-import { excelRefToRows } from './assess.js?v=2569.11.1-59';
+import { EXCEL_AGE, EXCEL_HT } from './data/growth-excel.js?v=2569.11.1-60';
+import { excelRefToRows } from './assess.js?v=2569.11.1-60';
 export function seedDemo() {
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -11,6 +11,7 @@ export function seedDemo() {
     { id: 'u-home1', full_name: 'ครูประจำชั้น ม.1/1', email: 'home1@demo', role: 'teacher' },
     { id: 'u-eng', full_name: 'ครูภาษาอังกฤษ', email: 'eng@demo', role: 'teacher' },
     { id: 'u-math', full_name: 'ครูคณิตศาสตร์', email: 'math@demo', role: 'teacher' },
+    { id: 'u-dir', full_name: 'ผู้อำนวยการ ตัวอย่าง', email: 'dir@demo', role: 'teacher' },
     { id: 'u-new', full_name: 'ครูใหม่ (รออนุมัติ)', email: 'new@demo', role: 'pending' },
   ];
   const terms = [
@@ -144,7 +145,7 @@ export function seedDemo() {
   return {
     health_measurements, trait_scores, activity_results, homeroom_comments, growth_reference: excelRefToRows(EXCEL_AGE, EXCEL_HT),
     assessment_items, item_scores, course_results, remedial_cases,
-    pp_roles: [{ user_id: 'u-admin', role: 'academic' }],
+    pp_roles: [{ user_id: 'u-admin', role: 'academic' }, { user_id: 'u-dir', role: 'director' }],
     profiles, terms, classrooms, classroom_teachers, students, student_private, enrollments,
     subjects, courses, course_teachers, daily_attendance, period_attendance, behavior_notes: [],
     school_settings: [{ id: 1, school_name: 'ตัวอย่างวิทยา', score_rounding: 'floor', growth_ref_set: 'excel', school_code: '00000000',

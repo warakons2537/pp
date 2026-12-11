@@ -4,8 +4,8 @@
 //  ตาราง: เลขที่ | ชื่อ-สกุล | น้ำหนัก (กก.) | ส่วนสูง (ซม.) | หมายเหตุ · ลงชื่อครูประจำชั้น + ผู้อำนวยการ
 //  ใส่ค่าที่บันทึกในหน้า "น้ำหนัก-ส่วนสูง" ให้เอง หรือเลือก "เว้นว่าง" เพื่อพิมพ์ไปกรอกด้วยมือ
 // =====================================================================
-import { esc, fullName, levelName, thaiDate } from '../util.js?v=2569.11.1-59';
-import { getRoster, dropLeft, inTermList, roundsOfTerm, roundInTerm } from '../data.js?v=2569.11.1-59';
+import { esc, fullName, levelName, thaiDate } from '../util.js?v=2569.11.1-60';
+import { getRoster, dropLeft, inTermList, roundsOfTerm, roundInTerm } from '../data.js?v=2569.11.1-60';
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
 // 45.00 → 45 · 45.50 → 45.5

@@ -1,34 +1,36 @@
-import { db } from './db.js?v=2569.11.1-59';
-import { esc, $, $$, toast, indexBy, roomName, thaiDate, iso } from './util.js?v=2569.11.1-59';
-import { icon } from './icons.js?v=2569.11.1-59';
-import { prefetchOffline } from './prefetch.js?v=2569.11.1-59';
-import { initPwa } from './pwa.js?v=2569.11.1-59';
-import { initDateFields } from './datefield.js?v=2569.11.1-59';
-import { trackWrites, saveState } from './savestate.js?v=2569.11.1-59';
-import { BRAND, VERSION } from './brand.js?v=2569.11.1-59';
-import { mountNav, labelHtml } from './navbar.js?v=2569.11.1-59';
-import { computeAlerts, computeBadges, badge, showAlerts } from './notify.js?v=2569.11.1-59';
-import { openSearch, initSearchKey } from './search.js?v=2569.11.1-59';
-import { openPrefs } from './prefs.js?v=2569.11.1-59';
-import { changeOwnPassword, finishRecovery, forgotPassword } from './password.js?v=2569.11.1-59';
-import { editName, needsThaiName } from './profile-name.js?v=2569.11.1-59';
-import * as home from './views/home.js?v=2569.11.1-59';
-import * as students from './views/students.js?v=2569.11.1-59';
-import * as daily from './views/daily.js?v=2569.11.1-59';
-import * as backdate from './views/backdate.js?v=2569.11.1-59';
-import * as period from './views/period.js?v=2569.11.1-59';
-import * as reports from './views/reports.js?v=2569.11.1-59';
-import * as setup from './views/setup.js?v=2569.11.1-59';
-import * as scores from './views/scores.js?v=2569.11.1-59';
-import * as meals from './views/meals.js?v=2569.11.1-59';
-import * as health from './views/health.js?v=2569.11.1-59';
-import * as traits from './views/traits.js?v=2569.11.1-59';
-import * as remedial from './views/remedial.js?v=2569.11.1-59';
-import { renderStudentCheck } from './views/student-check.js?v=2569.11.1-59';
-import { NAV, MENU_GROUPS, MENU_ORDER, allowedMenus } from './menus.js?v=2569.11.1-59';
-import * as print from './views/print.js?v=2569.11.1-59';
+import { db } from './db.js?v=2569.11.1-60';
+import { esc, $, $$, toast, indexBy, roomName, thaiDate, iso } from './util.js?v=2569.11.1-60';
+import { icon } from './icons.js?v=2569.11.1-60';
+import { prefetchOffline } from './prefetch.js?v=2569.11.1-60';
+import { initPwa } from './pwa.js?v=2569.11.1-60';
+import { initDateFields } from './datefield.js?v=2569.11.1-60';
+import { trackWrites, saveState } from './savestate.js?v=2569.11.1-60';
+import { BRAND, VERSION } from './brand.js?v=2569.11.1-60';
+import { mountNav, labelHtml } from './navbar.js?v=2569.11.1-60';
+import { computeAlerts, computeBadges, badge, showAlerts } from './notify.js?v=2569.11.1-60';
+import { openSearch, initSearchKey } from './search.js?v=2569.11.1-60';
+import { openPrefs } from './prefs.js?v=2569.11.1-60';
+import { changeOwnPassword, finishRecovery, forgotPassword } from './password.js?v=2569.11.1-60';
+import { editName, needsThaiName } from './profile-name.js?v=2569.11.1-60';
+import * as home from './views/home.js?v=2569.11.1-60';
+import * as students from './views/students.js?v=2569.11.1-60';
+import * as daily from './views/daily.js?v=2569.11.1-60';
+import * as backdate from './views/backdate.js?v=2569.11.1-60';
+import * as period from './views/period.js?v=2569.11.1-60';
+import * as reports from './views/reports.js?v=2569.11.1-60';
+import * as setup from './views/setup.js?v=2569.11.1-60';
+import * as scores from './views/scores.js?v=2569.11.1-60';
+import * as meals from './views/meals.js?v=2569.11.1-60';
+import * as health from './views/health.js?v=2569.11.1-60';
+import * as traits from './views/traits.js?v=2569.11.1-60';
+import * as remedial from './views/remedial.js?v=2569.11.1-60';
+import { renderStudentCheck } from './views/student-check.js?v=2569.11.1-60';
+import { NAV, MENU_GROUPS, ROLE_GROUP, MENU_ORDER, allowedMenus } from './menus.js?v=2569.11.1-60';
+import * as print from './views/print.js?v=2569.11.1-60';
+import { renderAcademic, renderDirector } from './views/review.js?v=2569.11.1-60';
 
-const VIEWS = { home, students, daily, backdate, meals, period, reports, setup, scores, health, traits, remedial, print };
+const VIEWS = { home, students, daily, backdate, meals, period, reports, setup, scores, health, traits, remedial, print,
+  review: { render: renderAcademic }, approve: { render: renderDirector } };
 const root = document.getElementById('app');
 let cleanup = null;
 let navCtl = null;
@@ -202,7 +204,7 @@ function renderShell(ctx) {
           <small class="ver" title="ถ้าไม่ใช่เลขล่าสุด ให้กด Ctrl+F5">เวอร์ชัน ${VERSION}</small></div>
         <nav class="nav">
           ${item('home')}
-          ${MENU_GROUPS.map((g) => { const vs = g.items.filter((v) => ctx.menus.has(v)); return vs.length ? `<div class="sec">${g.label}</div>${vs.map(item).join('')}` : ''; }).join('')}
+          ${[...MENU_GROUPS, ROLE_GROUP].map((g) => { const vs = g.items.filter((v) => ctx.menus.has(v)); return vs.length ? `<div class="sec">${g.label}</div>${vs.map(item).join('')}` : ''; }).join('')}
           ${ctx.isAdmin ? `<div class="sec">ผู้ดูแลระบบ</div>${item('setup')}` : ''}
           <div class="sec">แอปในเครือ</div>
           ${BRAND.siblings.map((s) => `<a href="${esc(s.url)}" class="ext">${icon('link')}<span>${esc(s.name)}</span></a>`).join('')}

@@ -2,11 +2,11 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-59';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-59';
-import { seedDemo } from './demo-data.js?v=2569.11.1-59';
-import { diffRows } from './change-log.js?v=2569.11.1-59';
-import { denyReason, applyAction } from './course-status.js?v=2569.11.1-59';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-60';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-60';
+import { seedDemo } from './demo-data.js?v=2569.11.1-60';
+import { diffRows } from './change-log.js?v=2569.11.1-60';
+import { denyReason, applyAction } from './course-status.js?v=2569.11.1-60';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -105,7 +105,7 @@ function supabaseDb() {
 // ---------------------------------------------------------------------
 //  โหมดทดลอง: ข้อมูลอยู่ในเบราว์เซอร์นี้ + ส่งการเปลี่ยนแปลงข้ามแท็บแบบเรียลไทม์
 // ---------------------------------------------------------------------
-const DEMO_KEY = 'pp-demo-v4';
+const DEMO_KEY = 'pp-demo-v5';   // v5: เพิ่ม ผอ. ตัวอย่าง (ข้อมูลทดลองเดิมเริ่มใหม่)
 export const FILE_BUCKET = 'pp-files';
 
 // โหมดทดลอง: เก็บไฟล์ใน IndexedDB ของเบราว์เซอร์
