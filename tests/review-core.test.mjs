@@ -30,8 +30,8 @@ assert.equal(splitByAction(check, ['k1'], st, dir).skip[0].why, 'ตรวจผ
 const rows = [{ course_id: 'k1', status: 'submitted' }, { course_id: 'k2', status: 'checked' }, { course_id: 'k5', status: 'draft', last_reason: 'แก้คะแนน' },
   { course_id: 'k6', status: 'draft', last_reason: null }, { course_id: 'old', status: 'submitted' }];
 const ids = ['k1', 'k2', 'k5', 'k6'];
-assert.deepEqual(todoCounts(rows, { courseIds: ids, myCourseIds: ['k5', 'k6'], isAcademic: true, isDirector: false }), { review: 1, approve: 0, returned: 1 }, 'ไม่นับวิชาของภาคอื่น');
-assert.deepEqual(todoCounts(rows, { courseIds: ids, myCourseIds: [], isAcademic: false, isDirector: true }), { review: 0, approve: 1, returned: 0 });
+assert.deepEqual(todoCounts(rows, { courseIds: ids, myCourseIds: ['k5', 'k6'], isAcademic: true, isDirector: false }), { review: 1, approve: 0, returned: 1, editReq: 0, allowed: 0 }, 'ไม่นับวิชาของภาคอื่น');
+assert.deepEqual(todoCounts(rows, { courseIds: ids, myCourseIds: [], isAcademic: false, isDirector: true }), { review: 0, approve: 1, returned: 0, editReq: 0, allowed: 0 });
 
 // เมนู: วิชาการ/ผอ. ได้หน้าของตน + คะแนนรายวิชา · ผู้ดูแลระบบไม่ได้สองหน้านี้ถ้าไม่มีบทบาท
 const base = { isAdmin: false, me: { menus: null }, myClassrooms: [], myCourses: [] };

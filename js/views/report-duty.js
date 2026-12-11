@@ -10,10 +10,10 @@
 //  - ทุกเครื่องเห็นเหมือนกัน: ต้องรัน supabase/duty.sql หนึ่งครั้ง · ยังไม่รัน = จำไว้ในเครื่องนี้แทน (แบบเดิม)
 //    ค่าที่เคยจำไว้ในเครื่อง (wl-duty / wl-duty-days) ย้ายขึ้นฐานข้อมูลให้อัตโนมัติเมื่อเปิดหน้านี้ แล้วลบออกจากเครื่อง
 // =====================================================================
-import { esc, iso, fromIso, fullName, daysInMonth, THAI_MONTHS, STATUS, toast } from '../util.js?v=2569.11.1-61';
-import { getRoster, dropLeft } from '../data.js?v=2569.11.1-61';
-import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-61';
-import { classLabel } from './report-hwform.js?v=2569.11.1-61';
+import { esc, iso, fromIso, fullName, daysInMonth, THAI_MONTHS, STATUS, toast } from '../util.js?v=2569.11.1-62';
+import { getRoster, dropLeft } from '../data.js?v=2569.11.1-62';
+import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-62';
+import { classLabel } from './report-hwform.js?v=2569.11.1-62';
 
 const KEY = 'wl-duty';
 const DAYS_KEY = 'wl-duty-days';   // { student_id: 1–5 (จันทร์–ศุกร์) }

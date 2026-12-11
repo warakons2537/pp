@@ -8,7 +8,8 @@ export const STATUS_LABEL = {
 export const STATUS_CHIP = {
   draft: '', submitted: 'chip-info', checked: 'chip-info', approved: 'chip-ok', edit_requested: 'chip-warn', reopened: 'chip-warn',
 };
-export const ACTION_LABEL = { submit: 'ส่งผล', withdraw: 'ถอนการส่ง', check: 'ผ่าน', return: 'ส่งกลับ', approve: 'อนุมัติ', admin_unlock: 'ปลดล็อกฉุกเฉิน' };
+export const ACTION_LABEL = { submit: 'ส่งผล', withdraw: 'ถอนการส่ง', check: 'ผ่าน', return: 'ส่งกลับ', approve: 'อนุมัติ', admin_unlock: 'ปลดล็อกฉุกเฉิน',
+  request_edit: 'ขอแก้ไข', allow_edit: 'อนุญาตให้แก้', deny_edit: 'ไม่อนุญาตให้แก้' };
 
 // สถานะที่ล็อกการแก้คะแนน (เหมือน pp_is_locked ใน supabase/pp_lock.sql)
 export const LOCKED = ['submitted', 'checked', 'approved', 'edit_requested'];
@@ -25,6 +26,10 @@ const RULES = {
   return: { from: ['submitted', 'checked'], to: 'back' },
   approve: { from: ['checked'], to: 'approved' },
   admin_unlock: { from: LOCKED, to: 'reopened' },
+  // ขอแก้หลังอนุมัติ (เหมือน pp_request_edit / pp_allow_edit / pp_deny_edit ใน supabase/pp_edit_request.sql)
+  request_edit: { from: ['approved'], to: 'edit_requested' },
+  allow_edit: { from: ['edit_requested'], to: 'reopened' },
+  deny_edit: { from: ['edit_requested'], to: 'approved' },
 };
 
 // who = { teaches, admin, academic, director } ของผู้กด · คืนข้อความเหตุผลถ้าทำไม่ได้ (ว่าง = ทำได้)
@@ -47,13 +52,25 @@ export function denyReason(action, row, who, { reason = '', onBehalf = false } =
     if (!String(reason).trim()) return 'ต้องเขียนเหตุผลที่ปลดล็อก';
     if (!LOCKED.includes(st)) return `วิชานี้ไม่ได้ล็อกอยู่ (ตอนนี้: ${STATUS_LABEL[st]})`;
   }
+  if (action === 'request_edit') {
+    if (!(who.admin || who.teaches)) return 'ขอแก้ไขได้เฉพาะครูผู้สอนวิชานี้';
+    if (!String(reason).trim()) return 'ต้องเขียนเหตุผลที่ขอแก้ไข';
+  }
+  if (action === 'allow_edit') {
+    if (onBehalf && !who.academic) return 'อนุญาตแทน ผอ. ได้เฉพาะวิชาการ';
+    if (!onBehalf && !who.director) return 'อนุญาตให้แก้ได้เฉพาะ ผอ.';
+  }
+  if (action === 'deny_edit') {
+    if (!(who.director || who.academic)) return 'ไม่อนุญาตคำขอแก้ได้เฉพาะ ผอ. หรือวิชาการ';
+    if (!String(reason).trim()) return 'ต้องเขียนเหตุผลที่ไม่อนุญาต';
+  }
   if (!RULES[action]) return 'ไม่รู้จักขั้นนี้';
   if (!RULES[action].from.includes(st)) return `ทำขั้นนี้ไม่ได้ เพราะสถานะของวิชาเปลี่ยนไปแล้ว (ตอนนี้: ${STATUS_LABEL[st]})`;
   return '';
 }
 
 // เปลี่ยนสถานะ (ตรวจด้วย denyReason ก่อน) คืน { row, event }
-export function applyAction(action, row, courseId, actor, { reason = null, onBehalf = false, snapshot = null } = {}, now = new Date().toISOString()) {
+export function applyAction(action, row, courseId, actor, { reason = null, onBehalf = false, snapshot = null, students = null } = {}, now = new Date().toISOString()) {
   const cur = { course_id: courseId, status: 'draft', reopened: false, on_behalf: false, ...(row || {}) };
   const from = statusOf(cur);
   const dest = RULES[action].to === 'back' ? (cur.reopened ? 'reopened' : 'draft') : RULES[action].to;
@@ -62,9 +79,13 @@ export function applyAction(action, row, courseId, actor, { reason = null, onBeh
     approved_by: null, approved_at: null, on_behalf: false, last_reason: null });
   if (action === 'check') Object.assign(next, { checked_by: actor, checked_at: now });
   if (action === 'approve') Object.assign(next, { approved_by: actor, approved_at: now, on_behalf: !!onBehalf, snapshot, reopened: false });
-  if (action === 'return' || action === 'admin_unlock') next.last_reason = String(reason).trim();
-  if (action === 'admin_unlock') next.reopened = true;
+  const withReason = ['return', 'admin_unlock', 'request_edit', 'deny_edit'];
+  if (withReason.includes(action)) next.last_reason = String(reason).trim();
+  if (action === 'admin_unlock' || action === 'allow_edit') next.reopened = true;
+  if (action === 'allow_edit') next.last_reason = null;   // เปิดให้แก้ตามคำขอ (ไม่ใช่ถูกส่งกลับ)
   const event = { at: now, actor, course_id: courseId, action, from_status: from, to_status: dest,
-    reason: ['return', 'admin_unlock'].includes(action) ? String(reason).trim() : null, on_behalf: action === 'approve' && !!onBehalf };
+    reason: withReason.includes(action) ? String(reason).trim() : null,
+    on_behalf: ['approve', 'allow_edit'].includes(action) && !!onBehalf,
+    students: action === 'request_edit' && students?.length ? [...students] : null };
   return { row: next, event };
 }
