@@ -1,8 +1,9 @@
-import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-55';
-import { getRoster, termRange } from '../data.js?v=2569.11.1-55';
-import { icon } from '../icons.js?v=2569.11.1-55';
-import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-55';
-import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-55';
+import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-57';
+import { getRoster, termRange } from '../data.js?v=2569.11.1-57';
+import { icon } from '../icons.js?v=2569.11.1-57';
+import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-57';
+import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-57';
+import { tick, rings, ripple } from '../fx.js?v=2569.11.1-57';
 
 export async function render(el, ctx) {
   const { db } = ctx;
@@ -56,12 +57,14 @@ export async function render(el, ctx) {
       <span>นักเรียน ${riskAll.length} คน มาเรียนต่ำกว่าร้อยละ 80 ในภาคนี้</span></a>`] : []),
   ];
 
+  const todoHtml = (todo.length ? todo : [`<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`])
+    .map((h, i) => h.replace('<a ', `<a class="fx-in" style="--i:${i}" `)).join('');
   const initial = esc(((ctx.me.full_name || '').replace(/^(ครู|นาย|นางสาว|นาง)\s*/, '').replace(/^[เแโใไ]/, '')[0]) || '?');
   const can = (v) => ctx.menus.has(v);
   const APPS = MENU_ORDER.filter((v) => v !== 'home' && can(v)).map((v) => [v, plain(v)]);
 
   el.innerHTML = `
-    <section class="welcome">
+    <section class="welcome fx-dots">
       <div class="av" aria-hidden="true">${initial}</div>
       <div><h1>${greet}</h1>
         <p>${['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'][d.getDay()]}ที่ ${esc(thaiDate(today))} · ภาคเรียนที่ ${ctx.term.term} ปีการศึกษา ${ctx.term.academic_year}</p></div>
@@ -69,15 +72,15 @@ export async function render(el, ctx) {
     </section>
     ${todayDay ? `<div class="day-note ${todayDay.kind}" role="status" style="margin-bottom:12px"><b>วันนี้ ${KIND_SHORT[todayDay.kind] ?? ''}</b> · ${esc(todayDay.name)}${holidayToday ? ' — ไม่ต้องเช็กชื่อ' : ''}</div>` : ''}
     ${hasNoDuties(ctx) ? '<div class="notice">คุณยังไม่ได้รับมอบหมายเป็นครูประจำชั้นหรือครูผู้สอน — กรุณาแจ้งผู้ดูแลระบบให้กำหนดห้องและวิชา หรือเปิดเมนูที่ต้องการให้</div>' : ''}
-    <div class="card"><div class="card-title">${icon('home')}เมนูลัด</div>
+    <div class="card fx-fade" style="--i:0"><div class="card-title">${icon('home')}เมนูลัด</div>
       <nav class="apps">${APPS.map(([v, label]) => `<a href="#${v}" data-v="${v}"><span class="tile">${icon(v)}</span><span>${label}</span></a>`).join('')}</nav></div>
-    ${(rooms.length && can('daily')) || pendingRem ? `<div class="todo">${todo.length ? todo.join('') : `<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`}</div>` : ''}
+    ${(rooms.length && can('daily')) || pendingRem ? `<div class="todo">${todoHtml}</div>` : ''}
 
     ${rooms.length ? `<h2>ห้องที่ดูแล</h2>
-    <div class="grid">${cards.map(({ c, roster, todayRows, series, risk, absent, meal, mealMarked }) => `
-      <div class="card room-card">
+    <div class="grid">${cards.map(({ c, roster, todayRows, series, risk, absent, meal, mealMarked }, i) => `
+      <div class="card room-card fx-fade" style="--i:${i + 1}">
         <div class="top">
-          <div><div class="roomno">${esc(roomName(c))}</div><div class="small muted">${esc(levelName(c.level))} · ${roster.length} คน</div></div>
+          <div class="room-id">${ringHtml(todayRows.length && roster.length ? Math.round(100 * (roster.length - absent) / roster.length) : null)}<div><div class="roomno">${esc(roomName(c))}</div><div class="small muted">${esc(levelName(c.level))} · ${roster.length} คน</div></div></div>
           ${!roster.length ? '<span class="chip">ยังไม่มีนักเรียน</span>'
             : todayRows.length >= roster.length ? '<span class="chip chip-ok">เช็กชื่อแล้ว</span>'
             : todayRows.length ? `<span class="chip chip-warn">เช็กแล้ว ${todayRows.length}/${roster.length}</span>`
@@ -87,10 +90,10 @@ export async function render(el, ctx) {
           <div class="bars">${series.map((x) => `<i class="${x.d === today ? 'today' : x.pct < 80 ? 'low' : ''}" style="height:${Math.max(4, x.pct)}%" title="${esc(thaiDate(x.d, true))}: ${x.pct}%"></i>`).join('')}</div>
           <div class="axis"><span>${esc(THAI_DOW[fromIso(series[0].d).getDay()])} ${fromIso(series[0].d).getDate()}</span><span>มาเรียน 10 วันเรียนล่าสุด</span><span>${esc(THAI_DOW[fromIso(series.at(-1).d).getDay()])} ${fromIso(series.at(-1).d).getDate()}</span></div></div>` : '<p class="small muted" style="margin:0">ยังไม่มีข้อมูลเวลาเรียน</p>'}
         <div class="stats">
-          <div class="stat"><b>${todayRows.length ? roster.length - absent : '–'}</b><span>มาวันนี้</span></div>
-          <div class="stat"><b style="${absent ? 'color:var(--red)' : ''}">${todayRows.length ? absent : '–'}</b><span>ขาดวันนี้</span></div>
-          ${can('meals') ? `<div class="stat"><b>${mealMarked ? meal : '–'}</b><span>ทานอาหารวันนี้</span></div>` : ''}
-          <div class="stat"><b style="${risk.length ? 'color:var(--red)' : ''}">${risk.length}</b><span>ต่ำกว่า 80%</span></div>
+          <div class="stat"><b${todayRows.length ? ` data-tick="${roster.length - absent}"` : ''}>${todayRows.length ? roster.length - absent : '–'}</b><span>มาวันนี้</span></div>
+          <div class="stat"><b style="${absent ? 'color:var(--red)' : ''}"${todayRows.length ? ` data-tick="${absent}"` : ''}>${todayRows.length ? absent : '–'}</b><span>ขาดวันนี้</span></div>
+          ${can('meals') ? `<div class="stat"><b${mealMarked ? ` data-tick="${meal}"` : ''}>${mealMarked ? meal : '–'}</b><span>ทานอาหารวันนี้</span></div>` : ''}
+          <div class="stat"><b style="${risk.length ? 'color:var(--red)' : ''}" data-tick="${risk.length}">${risk.length}</b><span>ต่ำกว่า 80%</span></div>
         </div>
         ${risk.length ? `<div class="small">${risk.slice(0, 3).map((r) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(fullName(r.st))}</span><span class="chip chip-bad">${r.pct}%</span></div>`).join('')}${risk.length > 3 ? `<div class="muted">และอีก ${risk.length - 3} คน</div>` : ''}</div>` : ''}
         <div class="row">${can('students') ? `<a class="btn btn-sm" href="#students">${icon('students')}รายชื่อ</a>` : ''}${can('reports') ? `<a class="btn btn-sm" href="#reports">${icon('reports')}รายงาน</a>` : ''}</div>
@@ -104,4 +107,13 @@ export async function render(el, ctx) {
           ${can('scores') ? `<a class="btn btn-sm" href="#scores" data-k="${esc(k.id)}" data-v="scores">${icon('scores')}คะแนน</a>` : ''}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">ยังไม่มีวิชาที่ได้รับมอบหมายในภาคเรียนนี้</div>'}`;
   el.querySelectorAll('[data-k]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); ctx.go(a.dataset.v, { course: a.dataset.k }); }));
+  tick(el); rings(el);
+  return ripple(el);
+}
+
+// วงกลมร้อยละมาเรียนวันนี้ (null = ยังไม่เช็กชื่อ)
+function ringHtml(p) {
+  return `<div class="fx-ring${p !== null && p < 80 ? ' low' : ''}"${p !== null ? ` data-p="${p}"` : ''} role="img" aria-label="${p !== null ? `มาเรียนวันนี้ร้อยละ ${p}` : 'ยังไม่เช็กชื่อวันนี้'}">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" pathLength="100"/><circle class="v" cx="22" cy="22" r="18" pathLength="100"/></svg>
+    <b>${p !== null ? `${p}%` : '–'}</b></div>`;
 }

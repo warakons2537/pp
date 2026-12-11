@@ -1,16 +1,16 @@
 import { esc, $, options, roomName, fullName, levelName, iso, fromIso, daysInMonth, thaiDate, todayIso,
-  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-55';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-55';
-import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-55';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-55';
-import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-55';
-import { mealsReport } from './report-meals.js?v=2569.11.1-55';
-import { remedialReport } from './report-remedial.js?v=2569.11.1-55';
-import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-55';
-import { hwFormReport } from './report-hwform.js?v=2569.11.1-55';
-import { dutyReport, wireDuty } from './report-duty.js?v=2569.11.1-55';
-import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-55';
-import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-55';
+  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-57';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-57';
+import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-57';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-57';
+import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-57';
+import { mealsReport } from './report-meals.js?v=2569.11.1-57';
+import { remedialReport } from './report-remedial.js?v=2569.11.1-57';
+import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-57';
+import { hwFormReport } from './report-hwform.js?v=2569.11.1-57';
+import { dutyReport, wireDuty } from './report-duty.js?v=2569.11.1-57';
+import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-57';
+import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-57';
 
 const pref = { tab: 'month', room: null, ym: null, course: null, round: null, wk: null, wk2: null, hwAll: true, hwBlank: false, dutyAbsentOnly: false };   // wk–wk2 = ช่วงสัปดาห์ (วันจันทร์) ของโฮมรูม · hwAll/hwBlank = แบบบันทึกน้ำหนัก-ส่วนสูง   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
 const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', homeroom: 'บันทึกกิจกรรมโฮมรูม', duty: 'เวรประจำวัน', meals: 'อาหารกลางวันประจำเดือน',
