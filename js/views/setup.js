@@ -1,20 +1,21 @@
-import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-55';
-import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-55';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-55';
-import { ROUNDING } from '../grading.js?v=2569.11.1-55';
-import { excelRefToRows } from '../assess.js?v=2569.11.1-55';
-import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-55';
-import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-55';
-import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-55';
-import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-55';
-import { clearGrowthRef } from '../data.js?v=2569.11.1-55';
-import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-55';
-import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-55';
-import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-55';
-import { adminSetPassword } from '../password.js?v=2569.11.1-55';
-import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-55';
+import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-57';
+import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-57';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-57';
+import { ROUNDING } from '../grading.js?v=2569.11.1-57';
+import { excelRefToRows } from '../assess.js?v=2569.11.1-57';
+import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-57';
+import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-57';
+import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-57';
+import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-57';
+import { clearGrowthRef } from '../data.js?v=2569.11.1-57';
+import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-57';
+import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-57';
+import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-57';
+import { adminSetPassword } from '../password.js?v=2569.11.1-57';
+import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-57';
 
 let tab = 'school';
+const PP_ROLES = [['academic', 'วิชาการ'], ['director', 'ผอ.']];
 const TABS = { school: 'โรงเรียน', terms: 'ภาคเรียน', holidays: 'วันหยุด/วันสำคัญ', rooms: 'ห้องเรียน', subjects: 'รายวิชา', roomsubj: 'รายวิชาตามชั้น', users: 'ผู้ใช้', growth: 'ตารางโภชนาการ', notify: 'การแจ้งเตือน', backup: 'สำรองข้อมูล' };
 
 export async function render(el, ctx) {
@@ -389,16 +390,21 @@ function users(pane, ctx, run) {
   const holders = ctx.profiles.filter((p) => p.has_account === false);
   const menuCell = (p) => (p.role === 'admin' ? '<span class="chip chip-info">ทุกเมนู</span>' : p.role === 'pending' ? '<span class="muted">—</span>'
     : `<button class="btn btn-sm" data-menus="${p.id}">${Array.isArray(p.menus) ? `กำหนดเอง (${p.menus.filter((v) => GRANTABLE.includes(v)).length} เมนู)` : 'ตามหน้าที่ (อัตโนมัติ)'}</button>`);
+  // หน้าที่ในการล็อกผลการเรียน: วิชาการตรวจ · ผอ. อนุมัติ (เฉพาะบัญชีครู/ผู้ดูแลระบบที่ใช้งานได้)
+  const hasRole = (p, r) => (ctx.ppRoles || []).some((x) => x.user_id === p.id && x.role === r);
+  const dutyCell = (p) => (p.has_account === false || !['teacher', 'admin'].includes(p.role) ? '<span class="muted">—</span>'
+    : PP_ROLES.map(([r, label]) => `<label style="flex-direction:row;align-items:center;gap:6px;display:inline-flex;margin-right:10px"><input type="checkbox" data-pprole="${r}" data-uid="${p.id}" ${hasRole(p, r) ? 'checked' : ''}> ${label}</label>`).join(''));
   pane.innerHTML = `<div class="card">
     <div class="row" style="justify-content:space-between"><h2>ผู้ใช้</h2><button class="btn" id="add-teacher">เพิ่มครู</button></div>
-    <p class="small muted">ครูสมัครใช้งานเองจากหน้าเข้าสู่ระบบ แล้วผู้ดูแลระบบอนุมัติที่นี่ · ผู้ดูแลระบบแก้ไขได้ทุกอย่าง · ครูแก้ได้เฉพาะห้องที่เป็นครูประจำชั้นและวิชาที่สอน · ผู้ดูแลระบบเลือกได้ว่าครูแต่ละคนเห็นเมนูอะไร (คอลัมน์ "เมนูที่เห็น") ส่วนผู้ดูแลระบบเห็นทุกเมนูเสมอ · ครูลืมรหัสผ่าน: กด "ตั้งรหัสผ่าน" แล้วแจ้งรหัสใหม่ให้ครู (ใช้ได้กับแอปในเครือทุกตัว)</p>
-    <div class="tbl-wrap"><table class="tbl tbl-card"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>เมนูที่เห็น</th></tr></thead><tbody>
+    <p class="small muted">ครูสมัครใช้งานเองจากหน้าเข้าสู่ระบบ แล้วผู้ดูแลระบบอนุมัติที่นี่ · ผู้ดูแลระบบแก้ไขได้ทุกอย่าง · ครูแก้ได้เฉพาะห้องที่เป็นครูประจำชั้นและวิชาที่สอน · ผู้ดูแลระบบเลือกได้ว่าครูแต่ละคนเห็นเมนูอะไร (คอลัมน์ "เมนูที่เห็น") ส่วนผู้ดูแลระบบเห็นทุกเมนูเสมอ · หน้าที่ "วิชาการ" ตรวจผลการเรียน และ "ผอ." อนุมัติผลการเรียน (หนึ่งคนมีได้หลายหน้าที่) · ครูลืมรหัสผ่าน: กด "ตั้งรหัสผ่าน" แล้วแจ้งรหัสใหม่ให้ครู (ใช้ได้กับแอปในเครือทุกตัว)</p>
+    <div class="tbl-wrap"><table class="tbl tbl-card"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>สิทธิ์</th><th>หน้าที่</th><th>เมนูที่เห็น</th></tr></thead><tbody>
       ${ctx.profiles.map((p) => `<tr><td class="tc-ttl">${esc(p.full_name || '—')} <button class="btn btn-sm" data-rename="${p.id}" title="แก้ชื่อ (ชื่อที่พิมพ์ในเอกสาร)">แก้ชื่อ</button>${needsThaiName(p) ? ' <span class="chip chip-warn" title="เอกสารที่พิมพ์จะขึ้นชื่อนี้">ชื่อภาษาอังกฤษ</span>' : ''}</td><td class="small wrap-any" data-l="อีเมล">${esc(p.email ?? '')}</td>
         <td data-l="สิทธิ์">${p.has_account === false ? `<span class="chip">ยังไม่มีบัญชี</span> <button class="btn btn-sm btn-danger" data-delt="${p.id}">ลบ</button>`
           : `${p.id === ctx.me.id ? '<span class="chip chip-info">ผู้ดูแลระบบ (คุณ)</span>'
           : `<select data-role="${p.id}" aria-label="สิทธิ์ของ ${esc(p.full_name)}">${options(roleOpts, p.role)}</select>`}
           ${p.id !== ctx.me.id && ctx.db.mode !== 'demo' ? `<button class="btn btn-sm" data-setpw="${p.id}" title="ตั้งรหัสผ่านใหม่ให้บัญชีนี้">ตั้งรหัสผ่าน</button>` : ''}
           ${holders.length ? `<select data-claim="${p.id}" aria-label="จับคู่ ${esc(p.full_name)} กับรายชื่อครูที่สร้างไว้"><option value="">จับคู่กับรายชื่อที่สร้างไว้…</option>${options(holders, null, (h) => h.full_name)}</select>` : ''}`}</td>
+        <td data-l="หน้าที่">${dutyCell(p)}</td>
         <td data-l="เมนูที่เห็น">${menuCell(p)}</td></tr>`).join('')}
     </tbody></table></div></div>`;
   $('#add-teacher', pane).addEventListener('click', async () => {
@@ -424,6 +430,11 @@ function users(pane, ctx, run) {
   pane.querySelectorAll('[data-menus]').forEach((b) => b.addEventListener('click', () => editMenus(ctx, ctx.profileById[b.dataset.menus], run)));
   pane.querySelectorAll('[data-role]').forEach((s) => s.addEventListener('change', () =>
     run(() => ctx.db.update('profiles', { id: s.dataset.role }, { role: s.value }), 'เปลี่ยนสิทธิ์แล้ว')));
+  pane.querySelectorAll('[data-pprole]').forEach((c) => c.addEventListener('change', () => {
+    const row = { user_id: c.dataset.uid, role: c.dataset.pprole }; const label = PP_ROLES.find(([r]) => r === row.role)[1];
+    run(() => (c.checked ? ctx.db.upsert('pp_roles', [row], 'user_id,role') : ctx.db.remove('pp_roles', row)),
+      c.checked ? `ให้หน้าที่${label}แล้ว` : `เอาหน้าที่${label}ออกแล้ว`);
+  }));
   pane.querySelectorAll('[data-claim]').forEach((s) => s.addEventListener('change', async () => {
     const h = ctx.profileById[s.value]; const acc = ctx.profileById[s.dataset.claim];
     if (!h || !await confirmBox(`จับคู่ "${h.full_name}" กับบัญชี ${acc.full_name || acc.email}? วิชาและห้องที่ผูกไว้จะย้ายมาที่บัญชีนี้`, 'จับคู่')) { s.value = ''; return; }
@@ -461,7 +472,7 @@ async function growth(pane, ctx, run) {
   $('#g-tpl', pane).href = URL.createObjectURL(new Blob(['\ufeff' + tpl], { type: 'text/csv' }));
   const upsertRows = async (rows) => { for (let i = 0; i < rows.length; i += 500) await ctx.db.upsert('growth_reference', rows.slice(i, i + 500), 'ref_set,sex,basis,key,measure'); clearGrowthRef(); };
   $('#load-excel', pane).addEventListener('click', () => run(async () => {
-    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-55');
+    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-57');
     await upsertRows(excelRefToRows(EXCEL_AGE, EXCEL_HT));
   }, 'โหลดตารางจาก Excel เดิมแล้ว'));
   pane.querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () =>
