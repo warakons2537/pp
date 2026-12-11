@@ -2,10 +2,11 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-58';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-58';
-import { seedDemo } from './demo-data.js?v=2569.11.1-58';
-import { diffRows } from './change-log.js?v=2569.11.1-58';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-59';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-59';
+import { seedDemo } from './demo-data.js?v=2569.11.1-59';
+import { diffRows } from './change-log.js?v=2569.11.1-59';
+import { denyReason, applyAction } from './course-status.js?v=2569.11.1-59';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -151,7 +152,7 @@ function demoDb() {
     item_scores: ['item_id', 'student_id'], course_results: ['course_id', 'student_id'],
     trait_scores: ['term_id', 'student_id', 'kind', 'item_no'], activity_results: ['term_id', 'student_id', 'activity'],
     homeroom_comments: ['term_id', 'student_id'], assess_detail: ['term_id', 'student_id', 'form', 'code'], growth_reference: ['ref_set', 'sex', 'basis', 'key', 'measure'],
-    pp_roles: ['user_id', 'role'],
+    pp_roles: ['user_id', 'role'], pp_course_status: ['course_id'],
   };
   const pk = (t) => PK[t] || ['id'];
   const sameRow = (t, a, b) => pk(t).every((k) => a[k] === b[k]);
@@ -302,6 +303,24 @@ function demoDb() {
         const p = T('profiles').find((x) => x.id === placeholder);
         if (p) { T('profiles').splice(T('profiles').indexOf(p), 1); emit('profiles', 'DELETE', p); }
         save(); return null;
+      }
+      // เปลี่ยนสถานะผลการเรียน (เหมือน pp_* ใน pp_course_status.sql)
+      const act = { pp_submit: 'submit', pp_withdraw: 'withdraw', pp_check: 'check', pp_return: 'return', pp_approve: 'approve' }[name];
+      if (act) {
+        const me = sessionUser?.id; if (!me) throw new Error('ต้องเข้าสู่ระบบก่อน');
+        const cid = args.p_course; if (!T('courses').some((k) => k.id === cid)) throw new Error('ไม่พบวิชานี้');
+        const role = T('profiles').find((x) => x.id === me)?.role; const staff = ['teacher', 'admin'].includes(role);
+        const who = { admin: role === 'admin', teaches: T('course_teachers').some((x) => x.course_id === cid && x.teacher_id === me),
+          academic: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'academic'),
+          director: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'director') };
+        const cur = T('pp_course_status').find((x) => x.course_id === cid);
+        const opt = { reason: args.p_reason ?? '', onBehalf: !!args.p_on_behalf, snapshot: args.p_snapshot ?? null };
+        const why = denyReason(act, cur, who, opt); if (why) throw new Error(why);
+        const { row, event } = applyAction(act, cur, cid, me, opt);
+        const out = write('pp_course_status', row, ['course_id']);
+        const log = T('pp_approval_events'); const ev = { id: (log.at(-1)?.id ?? 0) + 1, ...event };
+        log.push(ev); emit('pp_approval_events', 'INSERT', ev); save();
+        return clone(out);
       }
       return clone(RPC[name](args));
     },
