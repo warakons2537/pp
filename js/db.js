@@ -2,9 +2,10 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-57';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-57';
-import { seedDemo } from './demo-data.js?v=2569.11.1-57';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-58';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-58';
+import { seedDemo } from './demo-data.js?v=2569.11.1-58';
+import { diffRows } from './change-log.js?v=2569.11.1-58';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -166,11 +167,19 @@ function demoDb() {
     return row;
   };
 
+  // ประวัติการแก้คะแนน (แทน trigger ใน pp_change_log.sql)
+  const logChange = (t, before, after) => {
+    for (const r of diffRows(t, before, after, (id) => T('assessment_items').find((x) => x.id === id))) {
+      const log = T('pp_change_log');
+      const row = { id: (log.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), actor: sessionUser?.id ?? null, ...r };
+      log.push(row); emit('pp_change_log', 'INSERT', row);
+    }
+  };
   const write = (t, row, keys) => {
     const rows = T(t);
     const i = rows.findIndex((r) => keys.every((k) => String(r[k]) === String(row[k])));
-    if (i >= 0) { rows[i] = { ...rows[i], ...row, id: rows[i].id ?? row.id }; emit(t, 'UPDATE', rows[i]); return rows[i]; }
-    rows.push(row); emit(t, 'INSERT', row); return row;
+    if (i >= 0) { const before = { ...rows[i] }; rows[i] = { ...rows[i], ...row, id: rows[i].id ?? row.id }; logChange(t, before, rows[i]); emit(t, 'UPDATE', rows[i]); return rows[i]; }
+    rows.push(row); logChange(t, null, row); emit(t, 'INSERT', row); return row;
   };
 
   // ฟังก์ชันสรุปผล (เหมือนใน schema.sql)
@@ -271,13 +280,13 @@ function demoDb() {
       const out = rows.map((r) => write(t, withDefaults(t, r), keys)); save(); return clone(out);
     },
     async update(t, m, patch) {
-      const out = T(t).filter((r) => match(r, m)).map((r) => { Object.assign(r, patch); emit(t, 'UPDATE', r); return r; });
+      const out = T(t).filter((r) => match(r, m)).map((r) => { const before = { ...r }; Object.assign(r, patch); logChange(t, before, r); emit(t, 'UPDATE', r); return r; });
       save(); return clone(out);
     },
     async remove(t, m) {
       const rows = T(t); const gone = rows.filter((r) => match(r, m));
       state[t] = rows.filter((r) => !match(r, m));
-      gone.forEach((r) => emit(t, 'DELETE', r)); save();
+      gone.forEach((r) => { logChange(t, r, null); emit(t, 'DELETE', r); }); save();
     },
     async rpc(name, args) {
       // ผู้ดูแลระบบจับคู่ครูที่ยังไม่มีบัญชีกับบัญชีจริง (เหมือน claim_teacher ใน schema.sql)
