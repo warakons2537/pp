@@ -8,7 +8,11 @@ export const STATUS_LABEL = {
 export const STATUS_CHIP = {
   draft: '', submitted: 'chip-info', checked: 'chip-info', approved: 'chip-ok', edit_requested: 'chip-warn', reopened: 'chip-warn',
 };
-export const ACTION_LABEL = { submit: 'ส่งผล', withdraw: 'ถอนการส่ง', check: 'ผ่าน', return: 'ส่งกลับ', approve: 'อนุมัติ' };
+export const ACTION_LABEL = { submit: 'ส่งผล', withdraw: 'ถอนการส่ง', check: 'ผ่าน', return: 'ส่งกลับ', approve: 'อนุมัติ', admin_unlock: 'ปลดล็อกฉุกเฉิน' };
+
+// สถานะที่ล็อกการแก้คะแนน (เหมือน pp_is_locked ใน supabase/pp_lock.sql)
+export const LOCKED = ['submitted', 'checked', 'approved', 'edit_requested'];
+export const isLocked = (row) => LOCKED.includes(statusOf(row));
 
 // แถวสถานะของวิชา (ไม่มีแถว = กำลังกรอก)
 export const statusOf = (row) => row?.status || 'draft';
@@ -20,6 +24,7 @@ const RULES = {
   check: { from: ['submitted'], to: 'checked' },
   return: { from: ['submitted', 'checked'], to: 'back' },
   approve: { from: ['checked'], to: 'approved' },
+  admin_unlock: { from: LOCKED, to: 'reopened' },
 };
 
 // who = { teaches, admin, academic, director } ของผู้กด · คืนข้อความเหตุผลถ้าทำไม่ได้ (ว่าง = ทำได้)
@@ -37,6 +42,11 @@ export function denyReason(action, row, who, { reason = '', onBehalf = false } =
     if (onBehalf && !who.academic) return 'อนุมัติแทน ผอ. ได้เฉพาะวิชาการ';
     if (!onBehalf && !who.director) return 'อนุมัติได้เฉพาะ ผอ.';
   }
+  if (action === 'admin_unlock') {
+    if (!who.admin) return 'ปลดล็อกฉุกเฉินได้เฉพาะผู้ดูแลระบบ';
+    if (!String(reason).trim()) return 'ต้องเขียนเหตุผลที่ปลดล็อก';
+    if (!LOCKED.includes(st)) return `วิชานี้ไม่ได้ล็อกอยู่ (ตอนนี้: ${STATUS_LABEL[st]})`;
+  }
   if (!RULES[action]) return 'ไม่รู้จักขั้นนี้';
   if (!RULES[action].from.includes(st)) return `ทำขั้นนี้ไม่ได้ เพราะสถานะของวิชาเปลี่ยนไปแล้ว (ตอนนี้: ${STATUS_LABEL[st]})`;
   return '';
@@ -52,8 +62,9 @@ export function applyAction(action, row, courseId, actor, { reason = null, onBeh
     approved_by: null, approved_at: null, on_behalf: false, last_reason: null });
   if (action === 'check') Object.assign(next, { checked_by: actor, checked_at: now });
   if (action === 'approve') Object.assign(next, { approved_by: actor, approved_at: now, on_behalf: !!onBehalf, snapshot, reopened: false });
-  if (action === 'return') next.last_reason = String(reason).trim();
+  if (action === 'return' || action === 'admin_unlock') next.last_reason = String(reason).trim();
+  if (action === 'admin_unlock') next.reopened = true;
   const event = { at: now, actor, course_id: courseId, action, from_status: from, to_status: dest,
-    reason: action === 'return' ? String(reason).trim() : null, on_behalf: action === 'approve' && !!onBehalf };
+    reason: ['return', 'admin_unlock'].includes(action) ? String(reason).trim() : null, on_behalf: action === 'approve' && !!onBehalf };
   return { row: next, event };
 }

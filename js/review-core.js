@@ -1,5 +1,5 @@
 // ตรวจ/อนุมัติผลการเรียน: นับผลของวิชา ตัดสินว่าใครรออะไร และปุ่มไหนกดได้ (ไม่แตะหน้าจอ ทดสอบได้)
-import { statusOf, denyReason } from './course-status.js?v=2569.11.1-60';
+import { statusOf, denyReason } from './course-status.js?v=2569.11.1-61';
 
 // นับผลของวิชาจาก computeCourse(): * = คะแนนยังไม่ครบ · 0 ร มส · ยังไม่มีเกรด
 export function summarize(computed) {

@@ -3,9 +3,9 @@
 //  อ่านรหัสวิชา (แผ่น "รายวิชา") + หัวคอลัมน์ตัวชี้วัด (แผ่น "วิชาที่ n" แถว 5) → ตารางตรวจ
 //  → เพิ่มลงตัวชี้วัดกลางของรายวิชา (เฉพาะตัวที่ยังไม่มี) แล้วใส่ลงทุกห้องที่เปิดสอนในภาคเรียนนี้
 // =====================================================================
-import { esc, modal } from '../util.js?v=2569.11.1-60';
-import { sheetMatrix } from '../achievement-import.js?v=2569.11.1-60';
-import { parseBookIndicators, planBookImport, syncSubject } from '../indicators.js?v=2569.11.1-60';
+import { esc, modal } from '../util.js?v=2569.11.1-61';
+import { sheetMatrix } from '../achievement-import.js?v=2569.11.1-61';
+import { parseBookIndicators, planBookImport, syncSubject } from '../indicators.js?v=2569.11.1-61';
 
 export async function indicatorImportFlow(ctx, file) {
   if (!window.XLSX) throw new Error('โหลดตัวอ่านไฟล์ Excel ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วรีเฟรชหน้า');
@@ -44,7 +44,7 @@ export async function indicatorImportFlow(ctx, file) {
 
   const picked = rows.filter((r) => res[`r_${r.n}`] && r.subject && r.fresh.length);
   const seen = new Set(); const errors = [];
-  let done = 0; let added = 0; let synced = 0; let rooms = 0;
+  let done = 0; let added = 0; let synced = 0; let rooms = 0; const skipped = [];
   for (const r of picked) {
     if (seen.has(r.subject.id)) { errors.push(`วิชาที่ ${r.n}: เลือกรหัสวิชาเดียวกันซ้ำ จึงข้าม`); continue; }
     seen.add(r.subject.id);
@@ -52,8 +52,8 @@ export async function indicatorImportFlow(ctx, file) {
       let order = (bySubject[r.subject.id] || []).reduce((m, x) => Math.max(m, x.sort_order || 0), 0);
       await ctx.db.insert('subject_indicators', r.fresh.map((code) => ({ subject_id: r.subject.id, code, title: null, sort_order: ++order })));
       added += r.fresh.length;
-      const s = await syncSubject(ctx, r.subject.id); synced += s.added; rooms += s.rooms; done++;
+      const s = await syncSubject(ctx, r.subject.id); synced += s.added; rooms += s.rooms; skipped.push(...s.skipped); done++;
     } catch (err) { errors.push(`วิชาที่ ${r.n} (${r.subject.code}): ${err.message}`); }
   }
-  return { subjects: done, added, synced, rooms, errors };
+  return { subjects: done, added, synced, rooms, skipped, errors };
 }

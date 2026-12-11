@@ -2,11 +2,11 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-60';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-60';
-import { seedDemo } from './demo-data.js?v=2569.11.1-60';
-import { diffRows } from './change-log.js?v=2569.11.1-60';
-import { denyReason, applyAction } from './course-status.js?v=2569.11.1-60';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-61';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-61';
+import { seedDemo } from './demo-data.js?v=2569.11.1-61';
+import { diffRows } from './change-log.js?v=2569.11.1-61';
+import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-61';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -176,6 +176,42 @@ function demoDb() {
       log.push(row); emit('pp_change_log', 'INSERT', row);
     }
   };
+  // ล็อกผลการเรียน (แทน trigger ใน pp_lock.sql) · before/after = แถวก่อน/หลัง (null = เพิ่ม/ลบ)
+  const LOCK_TABLES = ['item_scores', 'assessment_items', 'course_results', 'period_attendance', 'courses', 'classrooms', 'school_settings'];
+  const lockStop = (cid) => {
+    const k = T('courses').find((c) => c.id === cid); const sj = T('subjects').find((x) => x.id === k?.subject_id);
+    const cl = T('classrooms').find((x) => x.id === k?.classroom_id);
+    const st = T('pp_course_status').find((x) => x.course_id === cid)?.status;
+    throw new Error(`วิชา ${[sj?.code, sj?.name, cl ? `${cl.level}/${cl.room}` : ''].filter(Boolean).join(' ')} ล็อกอยู่ (${STATUS_LABEL[st]}) แก้ไม่ได้ ถ้าต้องแก้ ให้ถอนการส่ง ขอให้ส่งกลับ หรือให้ผู้ดูแลระบบปลดล็อก`);
+  };
+  const lockGuard = (t, before, after) => {
+    if (!sessionUser || !LOCK_TABLES.includes(t)) return;
+    const locked = (cid) => cid && isLocked(T('pp_course_status').find((x) => x.course_id === cid));
+    if (t === 'school_settings') {
+      if (!before || !after || (before.score_rounding ?? null) === (after.score_rounding ?? null)) return;
+      const cur = T('terms').filter((x) => x.is_current).map((x) => x.id);
+      const n = T('courses').filter((k) => cur.includes(k.term_id) && ['approved', 'edit_requested'].includes(T('pp_course_status').find((x) => x.course_id === k.id)?.status)).length;
+      if (n) throw new Error(`เปลี่ยนวิธีปัดเศษไม่ได้ เพราะภาคเรียนปัจจุบันมีวิชาที่อนุมัติแล้ว ${n} วิชา (เกรดที่อนุมัติจะเปลี่ยนตาม)`);
+      return;
+    }
+    if (t === 'classrooms') {                         // ลบห้อง = ลบวิชาในห้องด้วย
+      if (!after) T('courses').filter((k) => k.classroom_id === before.id).forEach((k) => { if (locked(k.id)) lockStop(k.id); });
+      return;
+    }
+    if (t === 'course_results') {                     // หมายเหตุแก้ได้ · ร/มส/ยกเว้น มส แก้ไม่ได้
+      const sp = (r) => `${r?.special ?? ''}|${!!r?.ms_waived}`;
+      if (sp(before) === sp(after)) return;
+    }
+    if (t === 'courses' && (!before || (after && Number(before.midterm_ratio) === Number(after.midterm_ratio)
+      && Number(before.final_ratio) === Number(after.final_ratio)))) return;
+    const courseOf = (r) => (!r ? null : t === 'item_scores' ? T('assessment_items').find((i) => i.id === r.item_id)?.course_id : t === 'courses' ? r.id : r.course_id);
+    for (const cid of new Set([courseOf(after), courseOf(before)])) if (locked(cid)) lockStop(cid);
+  };
+  // ตรวจทั้งชุดก่อนเขียน (ฐานข้อมูลจริงไม่บันทึกเลยถ้ามีแถวใดติดล็อก)
+  const lockCheck = (t, rows, keys) => rows.forEach((r) => {
+    const cur = T(t).find((x) => keys.every((k) => String(x[k]) === String(r[k])));
+    lockGuard(t, cur || null, cur ? { ...cur, ...r } : r);
+  });
   const write = (t, row, keys) => {
     const rows = T(t);
     const i = rows.findIndex((r) => keys.every((k) => String(r[k]) === String(row[k])));
@@ -275,17 +311,20 @@ function demoDb() {
       if (order) rows = [...rows].sort((a, b) => (a[order[0]] > b[order[0]] ? 1 : -1) * (order[1] === 'desc' ? -1 : 1));
       return clone(rows);
     },
-    async insert(t, rows) { const out = rows.map((r) => write(t, withDefaults(t, r), pk(t))); save(); return clone(out); },
+    async insert(t, rows) { lockCheck(t, rows, pk(t)); const out = rows.map((r) => write(t, withDefaults(t, r), pk(t))); save(); return clone(out); },
     async upsert(t, rows, onConflict) {
       const keys = onConflict ? onConflict.split(',').map((s) => s.trim()) : pk(t);
+      lockCheck(t, rows, keys);
       const out = rows.map((r) => write(t, withDefaults(t, r), keys)); save(); return clone(out);
     },
     async update(t, m, patch) {
+      T(t).filter((r) => match(r, m)).forEach((r) => lockGuard(t, r, { ...r, ...patch }));
       const out = T(t).filter((r) => match(r, m)).map((r) => { const before = { ...r }; Object.assign(r, patch); logChange(t, before, r); emit(t, 'UPDATE', r); return r; });
       save(); return clone(out);
     },
     async remove(t, m) {
       const rows = T(t); const gone = rows.filter((r) => match(r, m));
+      gone.forEach((r) => lockGuard(t, r, null));
       state[t] = rows.filter((r) => !match(r, m));
       gone.forEach((r) => { logChange(t, r, null); emit(t, 'DELETE', r); }); save();
     },
@@ -305,7 +344,7 @@ function demoDb() {
         save(); return null;
       }
       // เปลี่ยนสถานะผลการเรียน (เหมือน pp_* ใน pp_course_status.sql)
-      const act = { pp_submit: 'submit', pp_withdraw: 'withdraw', pp_check: 'check', pp_return: 'return', pp_approve: 'approve' }[name];
+      const act = { pp_submit: 'submit', pp_withdraw: 'withdraw', pp_check: 'check', pp_return: 'return', pp_approve: 'approve', pp_admin_unlock: 'admin_unlock' }[name];
       if (act) {
         const me = sessionUser?.id; if (!me) throw new Error('ต้องเข้าสู่ระบบก่อน');
         const cid = args.p_course; if (!T('courses').some((k) => k.id === cid)) throw new Error('ไม่พบวิชานี้');

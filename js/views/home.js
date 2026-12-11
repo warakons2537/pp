@@ -1,9 +1,9 @@
-import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-60';
-import { getRoster, termRange } from '../data.js?v=2569.11.1-60';
-import { icon } from '../icons.js?v=2569.11.1-60';
-import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-60';
-import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-60';
-import { todoCounts } from '../review-core.js?v=2569.11.1-60';
+import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-61';
+import { getRoster, termRange } from '../data.js?v=2569.11.1-61';
+import { icon } from '../icons.js?v=2569.11.1-61';
+import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-61';
+import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-61';
+import { todoCounts } from '../review-core.js?v=2569.11.1-61';
 
 export async function render(el, ctx) {
   const { db } = ctx;
@@ -42,6 +42,9 @@ export async function render(el, ctx) {
   // ผลการเรียนที่รอฉัน: วิชาการ รอตรวจ · ผอ. รออนุมัติ · ครู วิชาของฉันที่ถูกส่งกลับ (ยังไม่ได้รัน SQL = ไม่แสดง)
   const statusRows = await db.select('pp_course_status').catch(() => []);
   const wait = todoCounts(statusRows, { courseIds: ctx.courses.map((k) => k.id), myCourseIds: ctx.myCourses.map((k) => k.id), isAcademic: ctx.isAcademic, isDirector: ctx.isDirector });
+  // ผอ.: ผู้ดูแลระบบปลดล็อกฉุกเฉินในช่วง 14 วัน (ปลดล็อกได้เฉพาะผู้ดูแลระบบ จึงแจ้ง ผอ. ให้รู้ทุกครั้ง)
+  const unlocks = ctx.isDirector ? await db.select('pp_approval_events', { eq: { action: 'admin_unlock' }, gte: { at: new Date(Date.now() - 14 * 864e5).toISOString() } }).catch(() => []) : [];
+  const unlockNames = [...new Set(unlocks.map((e) => ctx.courseById[e.course_id]).filter(Boolean).map((k) => `${k.subject?.code ?? ''} ${roomName(k.classroom)}`))];
   const returned = ctx.myCourses.filter((k) => statusRows.some((r) => r.course_id === k.id && ['draft', 'reopened'].includes(r.status) && r.last_reason));
   // วันนี้เป็นวันหยุด/วันสำคัญที่ผู้ดูแลระบบแจ้งไว้หรือไม่ (วันหยุด = ไม่ต้องเตือนให้เช็กชื่อ/อาหาร)
   const todayDay = (await loadSchoolDays(db, today, today)).rows[0] || null;
@@ -59,6 +62,7 @@ export async function render(el, ctx) {
     ...(wait.review && ctx.menus.has('review') ? [`<a href="#review"><span class="dot" style="background:var(--amber)"></span><span>ผลการเรียนรอตรวจ ${wait.review} วิชา</span></a>`] : []),
     ...(wait.approve && ctx.menus.has('approve') ? [`<a href="#approve"><span class="dot" style="background:var(--amber)"></span><span>ผลการเรียนรออนุมัติ ${wait.approve} วิชา</span></a>`] : []),
     ...(wait.returned ? [`<a href="#scores"><span class="dot" style="background:var(--red)"></span><span>ผลการเรียนถูกส่งกลับให้แก้ ${wait.returned} วิชา${returned.length <= 3 ? `: ${esc(returned.map((k) => `${k.subject?.code ?? ''} ${roomName(k.classroom)}`).join(', '))}` : ''}</span></a>`] : []),
+    ...(unlocks.length ? [`<a href="#approve"><span class="dot" style="background:var(--red)"></span><span>ผู้ดูแลระบบปลดล็อกผลการเรียนฉุกเฉิน ${unlocks.length} ครั้งใน 14 วันที่ผ่านมา${unlockNames.length && unlockNames.length <= 3 ? `: ${esc(unlockNames.join(', '))}` : ''}</span></a>`] : []),
     ...(pendingRem ? [`<a href="#remedial"><span class="dot" style="background:var(--amber)"></span><span>ติดตาม 0 ร มส: มี ${pendingRem} รายการรอยืนยัน</span></a>`] : []),
     ...(riskAll.length ? [`<a href="#reports"><span class="dot" style="background:var(--red)"></span>
       <span>นักเรียน ${riskAll.length} คน มาเรียนต่ำกว่าร้อยละ 80 ในภาคนี้</span></a>`] : []),
@@ -79,7 +83,7 @@ export async function render(el, ctx) {
     ${hasNoDuties(ctx) ? '<div class="notice">คุณยังไม่ได้รับมอบหมายเป็นครูประจำชั้นหรือครูผู้สอน — กรุณาแจ้งผู้ดูแลระบบให้กำหนดห้องและวิชา หรือเปิดเมนูที่ต้องการให้</div>' : ''}
     <div class="card"><div class="card-title">${icon('home')}เมนูลัด</div>
       <nav class="apps">${APPS.map(([v, label]) => `<a href="#${v}" data-v="${v}"><span class="tile">${icon(v)}</span><span>${label}</span></a>`).join('')}</nav></div>
-    ${(rooms.length && can('daily')) || pendingRem || wait.review || wait.approve || wait.returned ? `<div class="todo">${todo.length ? todo.join('') : `<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`}</div>` : ''}
+    ${(rooms.length && can('daily')) || pendingRem || wait.review || wait.approve || wait.returned || unlocks.length ? `<div class="todo">${todo.length ? todo.join('') : `<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`}</div>` : ''}
 
     ${rooms.length ? `<h2>ห้องที่ดูแล</h2>
     <div class="grid">${cards.map(({ c, roster, todayRows, series, risk, absent, meal, mealMarked }) => `

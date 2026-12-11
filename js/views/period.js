@@ -1,6 +1,7 @@
-import { attachBulk } from '../bulk.js?v=2569.11.1-60';
-import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-60';
-import { courseRoster } from '../data.js?v=2569.11.1-60';
+import { attachBulk } from '../bulk.js?v=2569.11.1-61';
+import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-61';
+import { courseRoster } from '../data.js?v=2569.11.1-61';
+import { isLocked, STATUS_LABEL, statusOf } from '../course-status.js?v=2569.11.1-61';
 
 const pref = { course: null, date: null, period: 1 };
 
@@ -15,12 +16,15 @@ export async function render(el, ctx) {
   if (!list.some((k) => k.id === pref.course)) pref.course = list[0].id;
   pref.date ??= todayIso();
   const course = ctx.courseById[pref.course];
-  const canEdit = ctx.isAdmin || course.teachers.some((t) => t.id === ctx.me.id);
-  const [roster, rows, summary] = await Promise.all([
+  const [roster, rows, summary, [stRow] = []] = await Promise.all([
     courseRoster(ctx, course),
     ctx.db.select('period_attendance', { eq: { course_id: course.id } }),
     ctx.db.rpc('course_attendance_summary', { crs: course.id }),
+    ctx.db.select('pp_course_status', { eq: { course_id: course.id } }).catch(() => []),
   ]);
+  // วิชาที่ส่งผลแล้วขึ้นไปล็อกการเช็กชื่อรายคาบด้วย (เวลาเรียนใช้ตัดสิน มส)
+  const locked = isLocked(stRow);
+  const canEdit = (ctx.isAdmin || course.teachers.some((t) => t.id === ctx.me.id)) && !locked;
   const marks = new Map(rows.filter((r) => r.date === pref.date && r.period === Number(pref.period))
     .map((r) => [r.student_id, r]));
   const sessions = [...new Set(rows.map((r) => `${r.date}#${r.period}`))].sort().reverse();
@@ -35,6 +39,7 @@ export async function render(el, ctx) {
         <label class="field">คาบที่<select id="period">${options(Array.from({ length: 10 }, (_, i) => ({ id: i + 1, label: `คาบ ${i + 1}` })), pref.period)}</select></label>
       </div>
     </div>
+    ${locked ? `<div class="notice" style="margin-bottom:12px">ผลการเรียนวิชานี้: ${esc(STATUS_LABEL[statusOf(stRow)])} · ล็อกการเช็กชื่อรายคาบไว้ ดูได้อย่างเดียว · ถ้าต้องแก้ ให้ถอนการส่งหรือขอให้ส่งกลับก่อน</div>` : ''}
     <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start" id="cols">
       <div class="period-main" style="display:flex;flex-direction:column;gap:16px;min-width:0">
         <div class="day-card">
