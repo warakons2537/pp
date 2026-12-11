@@ -1,17 +1,17 @@
 // ตรวจผลการเรียน (วิชาการ) และ อนุมัติผลการเรียน (ผอ.)
 //   รายวิชาของภาคเรียนปัจจุบัน แยกตามห้อง · สถานะ · จำนวน * 0 ร มส · กดดูคะแนน (อ่านอย่างเดียว)
 //   เลือกหลายวิชาแล้วผ่าน/ส่งกลับ/อนุมัติพร้อมกัน · ฐานข้อมูลตรวจสิทธิ์และสถานะซ้ำทุกครั้ง
-import { esc, $, toast, modal, confirmBox, roomName } from '../util.js?v=2569.11.1-61';
-import { courseRoster } from '../data.js?v=2569.11.1-61';
-import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-61';
-import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-61';
-import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-61';
+import { esc, $, toast, modal, confirmBox, roomName, fullName } from '../util.js?v=2569.11.1-62';
+import { courseRoster } from '../data.js?v=2569.11.1-62';
+import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-62';
+import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-62';
+import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-62';
 
 const pref = { academic: 'wait', director: 'wait' };
 const TITLE = { academic: 'ตรวจผลการเรียน', director: 'อนุมัติผลการเรียน' };
 const HINT = {
-  academic: 'ดูผลทุกวิชาของภาคเรียนนี้ เลือกวิชาที่ส่งแล้วกด "ผ่าน" เพื่อส่งต่อให้ ผอ. หรือ "ส่งกลับ" พร้อมเหตุผลให้ครูแก้ · อนุมัติแทน ผอ. ได้เมื่อวิชาตรวจผ่านแล้ว',
-  director: 'วิชาที่วิชาการตรวจผ่านแล้วรอ ผอ. อนุมัติ · อนุมัติทีละห้อง หรือเลือกบางวิชาแล้วส่งกลับพร้อมเหตุผล',
+  academic: 'ดูผลทุกวิชาของภาคเรียนนี้ เลือกวิชาที่ส่งแล้วกด "ผ่าน" เพื่อส่งต่อให้ ผอ. หรือ "ส่งกลับ" พร้อมเหตุผลให้ครูแก้ · อนุมัติแทน ผอ. ได้เมื่อวิชาตรวจผ่านแล้ว · คำขอแก้หลังอนุมัติ: ไม่รับพร้อมเหตุผล หรืออนุญาตแทน ผอ. เมื่อ ผอ. ลงนามแล้ว',
+  director: 'วิชาที่วิชาการตรวจผ่านแล้วรอ ผอ. อนุมัติ · อนุมัติทีละห้อง หรือเลือกบางวิชาแล้วส่งกลับพร้อมเหตุผล · คำขอแก้หลังอนุมัติ: อนุญาตให้แก้ หรือไม่อนุญาตพร้อมเหตุผล',
 };
 
 // คำนวณผลของวิชา (ใช้ซ้ำตอนนับและตอนเก็บผลตอนอนุมัติ)
@@ -43,6 +43,12 @@ async function render(el, ctx, mode) {
   try { rows = await ctx.db.select('pp_course_status'); }
   catch { el.querySelector('p.muted').outerHTML = '<div class="empty">ยังเปิดหน้านี้ไม่ได้ (ผู้ดูแลระบบต้องรัน supabase/pp_course_status.sql ก่อน)</div>'; return; }
   const statusById = Object.fromEntries(rows.map((r) => [r.course_id, r]));
+  // คำขอแก้ล่าสุดของแต่ละวิชาที่รอพิจารณา (เหตุผล และนักเรียนที่ขอแก้)
+  const reqOf = {};
+  if (rows.some((r) => r.status === 'edit_requested')) {
+    const evs = await ctx.db.select('pp_approval_events', { eq: { action: 'request_edit' }, order: ['id', 'desc'] }).catch(() => []);
+    for (const e of evs) if (statusById[e.course_id]?.status === 'edit_requested' && !reqOf[e.course_id]) reqOf[e.course_id] = e;
+  }
   const courses = ctx.courses;
   const waiting = courses.filter((k) => isWaiting(mode, statusById[k.id]));
   const counts = {};
@@ -75,7 +81,9 @@ async function render(el, ctx, mode) {
           return `<tr data-row="${k.id}"><td class="tc-chk" data-l="เลือก"><input type="checkbox" data-sel="${k.id}" data-of="${room.id}" aria-label="เลือก ${esc(ctx.courseLabel(k))}"></td>
           <td class="tc-ttl"><b>${esc(k.subject?.code ?? '')}</b> ${esc(k.subject?.name ?? '')}</td>
           <td data-l="ครูผู้สอน" class="small">${esc(teacherNames(k))}</td>
-          <td data-l="สถานะ"><span class="chip ${STATUS_CHIP[st]}">${esc(STATUS_LABEL[st])}</span>${back ? `<div class="small muted">ส่งกลับแล้ว: ${esc(back)}</div>` : ''}</td>
+          <td data-l="สถานะ"><span class="chip ${STATUS_CHIP[st]}">${esc(STATUS_LABEL[st])}</span>${back ? `<div class="small muted">ส่งกลับแล้ว: ${esc(back)}</div>` : ''}
+            ${st === 'edit_requested' ? `<div class="small">ขอแก้โดย ${esc(ctx.profileById[reqOf[k.id]?.actor]?.full_name || 'ครูผู้สอน')}: ${esc(statusById[k.id]?.last_reason ?? '')}</div>
+              <div class="small muted" data-req="${k.id}">นักเรียน: ${reqOf[k.id]?.students?.length ? `${reqOf[k.id].students.length} คน` : 'ทั้งวิชา'}</div>` : ''}</td>
           ${['star', 'zero', 'r', 'ms'].map((c) => `<td class="n" data-l="${{ star: '*', zero: '0', r: 'ร', ms: 'มส' }[c]}" data-c="${c}">…</td>`).join('')}
           <td class="n"><button class="btn btn-sm btn-ghost" data-open="${k.id}">ดูคะแนน</button></td></tr>`; }).join('')}
       </tbody></table></div></div>`).join('') || `<div class="empty">${f === 'wait' ? `ตอนนี้ไม่มีวิชาที่รอ${mode === 'academic' ? 'ตรวจ' : 'อนุมัติ'}` : 'ไม่มีวิชาในกลุ่มนี้'}</div>`}`;
@@ -105,12 +113,14 @@ async function render(el, ctx, mode) {
     if (!ok.length) { toast(skip[0]?.why || 'ไม่มีวิชาที่ทำขั้นนี้ได้', 'err'); return; }
     const label = (id) => ctx.courseLabel(ctx.courseById[id]);
     let reason = '';
-    if (a.key === 'return') {
-      const r = await modal(`ส่งกลับ ${ok.length} วิชา`, `<p class="small">${ok.map((id) => esc(label(id))).join('<br>')}</p>
-        <label class="field">เหตุผลที่ส่งกลับ (ครูผู้สอนจะเห็นข้อความนี้)<textarea name="reason" rows="3" required></textarea></label>`, { okText: 'ส่งกลับ' });
+    if (a.why) {
+      const r = await modal(`${a.label} ${ok.length} วิชา`, `<p class="small">${ok.map((id) => esc(label(id))).join('<br>')}</p>
+        <label class="field">${esc(a.why)}<textarea name="reason" rows="3" required></textarea></label>`, { okText: a.label });
       if (!r) return;
       reason = String(r.reason || '').trim();
-      if (!reason) { toast('ต้องเขียนเหตุผลที่ส่งกลับ', 'err'); return; }
+      if (!reason) { toast('ต้องเขียนเหตุผล', 'err'); return; }
+    } else if (a.key === 'allow_edit') {
+      if (!await confirmBox(`${a.label} ${ok.length} วิชา? วิชาจะกลับไปเป็น "เปิดให้แก้" ครูแก้แล้วต้องส่งผลใหม่ ผ่านวิชาการและ ผอ. อีกครั้ง${skip.length ? ` (ข้าม ${skip.length} วิชาที่ทำขั้นนี้ไม่ได้)` : ''}`, a.label)) return;
     } else {
       const stars = ok.map((id) => [id, cache.has(id) ? null : 0]);
       await Promise.all(ok.map((id) => computeOf(ctx, ctx.courseById[id]).then((c) => { stars.find((x) => x[0] === id)[1] = summarize(c).star; }).catch(() => {})));
@@ -123,7 +133,8 @@ async function render(el, ctx, mode) {
     for (const id of ok) {
       try {
         const args = { p_course: id };
-        if (a.key === 'return') args.p_reason = reason;
+        if (a.why) args.p_reason = reason;
+        if (a.key === 'allow_edit') args.p_on_behalf = !!a.onBehalf;
         if (a.key === 'approve') { args.p_on_behalf = !!a.onBehalf; args.p_snapshot = snapshotOf(await computeOf(ctx, ctx.courseById[id]).catch(() => ({}))); }
         await ctx.db.rpc(a.rpc, args); done++;
       } catch (err) { fail.push(`${label(id)}: ${err.message}`); }
@@ -142,6 +153,16 @@ async function render(el, ctx, mode) {
     const n = splitByAction(acts[0], shown.filter((k) => k.classroom_id === b.dataset.approveroom).map((k) => k.id), statusById, who).ok.length;
     b.disabled = !n; b.textContent = n ? `อนุมัติทั้งห้อง (${n})` : 'อนุมัติทั้งห้อง';
   });
+
+  // ชื่อนักเรียนที่ขอแก้
+  for (const [cid, e] of Object.entries(reqOf)) {
+    if (!e.students?.length) continue;
+    courseRoster(ctx, ctx.courseById[cid]).then((roster) => {
+      const box = el.querySelector(`[data-req="${cid}"]`); if (!box) return;
+      const names = e.students.map((sid) => roster.find((s) => s.id === sid)).map((s) => (s ? `${s.number ?? ''} ${fullName(s)}`.trim() : 'นักเรียนที่ออกจากห้อง'));
+      box.textContent = `นักเรียน: ${names.join(', ')}`;
+    }).catch(() => {});
+  }
 
   // นับ * 0 ร มส ของแต่ละวิชา และรวมต่อห้อง
   const sum = {};

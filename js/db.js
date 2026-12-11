@@ -2,11 +2,11 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-61';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-61';
-import { seedDemo } from './demo-data.js?v=2569.11.1-61';
-import { diffRows } from './change-log.js?v=2569.11.1-61';
-import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-61';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-62';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-62';
+import { seedDemo } from './demo-data.js?v=2569.11.1-62';
+import { diffRows } from './change-log.js?v=2569.11.1-62';
+import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-62';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -344,7 +344,8 @@ function demoDb() {
         save(); return null;
       }
       // เปลี่ยนสถานะผลการเรียน (เหมือน pp_* ใน pp_course_status.sql)
-      const act = { pp_submit: 'submit', pp_withdraw: 'withdraw', pp_check: 'check', pp_return: 'return', pp_approve: 'approve', pp_admin_unlock: 'admin_unlock' }[name];
+      const act = { pp_submit: 'submit', pp_withdraw: 'withdraw', pp_check: 'check', pp_return: 'return', pp_approve: 'approve', pp_admin_unlock: 'admin_unlock',
+        pp_request_edit: 'request_edit', pp_allow_edit: 'allow_edit', pp_deny_edit: 'deny_edit' }[name];
       if (act) {
         const me = sessionUser?.id; if (!me) throw new Error('ต้องเข้าสู่ระบบก่อน');
         const cid = args.p_course; if (!T('courses').some((k) => k.id === cid)) throw new Error('ไม่พบวิชานี้');
@@ -353,7 +354,7 @@ function demoDb() {
           academic: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'academic'),
           director: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'director') };
         const cur = T('pp_course_status').find((x) => x.course_id === cid);
-        const opt = { reason: args.p_reason ?? '', onBehalf: !!args.p_on_behalf, snapshot: args.p_snapshot ?? null };
+        const opt = { reason: args.p_reason ?? '', onBehalf: !!args.p_on_behalf, snapshot: args.p_snapshot ?? null, students: args.p_students ?? null };
         const why = denyReason(act, cur, who, opt); if (why) throw new Error(why);
         const { row, event } = applyAction(act, cur, cid, me, opt);
         const out = write('pp_course_status', row, ['course_id']);
