@@ -1,7 +1,7 @@
 // รายงานการรับประทานอาหารกลางวันประจำเดือน (ตารางเดียวกับเวลาเรียนประจำเดือน)
-import { esc, fullName, levelName, iso, fromIso, daysInMonth, THAI_MONTHS } from '../util.js?v=2569.11.1-59';
-import { getRoster, dropLeft } from '../data.js?v=2569.11.1-59';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-59';
+import { esc, fullName, levelName, iso, fromIso, daysInMonth, THAI_MONTHS } from '../util.js?v=2569.11.1-60';
+import { getRoster, dropLeft } from '../data.js?v=2569.11.1-60';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-60';
 
 const MARK = { ate: '/', skip: '×', absent: '–' };
 

@@ -1,12 +1,12 @@
-import { attachSheet } from '../sheet.js?v=2569.11.1-59';
-import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-59';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-59';
-import { courseRoster } from '../data.js?v=2569.11.1-59';
-import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-59';
-import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-59';
-import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-59';
-import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-59';
-import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-59';
+import { attachSheet } from '../sheet.js?v=2569.11.1-60';
+import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-60';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-60';
+import { courseRoster } from '../data.js?v=2569.11.1-60';
+import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-60';
+import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-60';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-60';
+import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-60';
+import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-60';
 
 const pref = { course: null, tab: 'scores', termId: null, level: '', subject: '' };
 const KIND = { score: 'คะแนนเก็บระหว่างภาค', final: 'สอบปลายภาค', indicator: 'ตัวชี้วัด (ผ/มผ)' };
@@ -30,7 +30,8 @@ function wireSelect(pane, grp, onDelete) {
 // มุมมองของภาคเรียนที่เลือก: ภาคปัจจุบันใช้ข้อมูลกลางของแอป ภาคอื่น/ปีอื่นอ่านห้องและรายวิชาจากฐานข้อมูล
 // คืน ctx สำเนาที่ term / classrooms / courses / myCourses เป็นของภาคนั้น (หน้าอื่นที่รับ ctx ไปใช้ต่อได้เหมือนเดิม)
 async function viewCtx(real, termObj) {
-  if (termObj.id === real.term?.id) return real;
+  const seeAll = real.isAdmin || real.isAcademic || real.isDirector;   // วิชาการ/ผอ. เปิดดูได้ทุกวิชา (แก้ได้เฉพาะวิชาที่สอน)
+  if (termObj.id === real.term?.id) return seeAll && !real.isAdmin ? { ...real, myCourses: real.courses } : real;
   const rooms = termObj.academic_year === real.term?.academic_year ? real.classrooms : await real.db.select('classrooms', { eq: { academic_year: termObj.academic_year } });
   const byRoom = Object.fromEntries(rooms.map((c) => [c.id, c]));
   const order = (c) => ['อ', 'ป', 'ม'].indexOf(c.level[0]) * 100 + Number(c.level.split('.')[1]) * 10 + c.room;
@@ -39,13 +40,13 @@ async function viewCtx(real, termObj) {
     teachers: real.courseTeacherRows.filter((x) => x.course_id === k.id).map((x) => real.profileById[x.teacher_id]).filter(Boolean) }))
     .sort((a, b) => order(a.classroom) - order(b.classroom) || (a.sort_order ?? 0) - (b.sort_order ?? 0));
   return { ...real, term: termObj, classrooms: rooms, courses, courseById: Object.fromEntries(courses.map((k) => [k.id, k])),
-    myCourses: real.isAdmin ? courses : courses.filter((k) => k.teachers.some((t) => t.id === real.me.id)) };
+    myCourses: seeAll ? courses : courses.filter((k) => k.teachers.some((t) => t.id === real.me.id)) };
 }
 const termPicker = (real, termObj) => `<label class="field">ภาคเรียน<select id="sc-term">${[...real.terms].sort((a, b) => b.academic_year - a.academic_year || b.term - a.term)
   .map((t) => `<option value="${esc(t.id)}" ${t.id === termObj.id ? 'selected' : ''}>ภาคเรียนที่ ${t.term}/${t.academic_year}${t.id === real.term?.id ? ' (ปัจจุบัน)' : ''}</option>`).join('')}</select></label>`;
 
 export async function render(el, real) {
-  if (real.params?.course) { pref.course = real.params.course; if (real.params.tab) pref.tab = real.params.tab; real.params = {}; }
+  if (real.params?.course) { Object.assign(pref, { course: real.params.course, termId: null, level: '', subject: '' }); if (real.params.tab) pref.tab = real.params.tab; real.params = {}; }
   const termObj = real.terms.find((t) => t.id === pref.termId) || real.term;
   if (termObj.id !== pref.termId) pref.termId = termObj.id;
   const ctx = await viewCtx(real, termObj);
