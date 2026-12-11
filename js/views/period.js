@@ -1,6 +1,6 @@
-import { attachBulk } from '../bulk.js?v=2569.11.1-57';
-import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-57';
-import { courseRoster } from '../data.js?v=2569.11.1-57';
+import { attachBulk } from '../bulk.js?v=2569.11.1-58';
+import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-58';
+import { courseRoster } from '../data.js?v=2569.11.1-58';
 
 const pref = { course: null, date: null, period: 1 };
 

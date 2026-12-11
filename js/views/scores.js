@@ -1,10 +1,11 @@
-import { attachSheet } from '../sheet.js?v=2569.11.1-57';
-import { esc, $, toast, modal, options, fullName, confirmBox, levelName } from '../util.js?v=2569.11.1-57';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-57';
-import { courseRoster } from '../data.js?v=2569.11.1-57';
-import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-57';
-import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-57';
-import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-57';
+import { attachSheet } from '../sheet.js?v=2569.11.1-58';
+import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-58';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-58';
+import { courseRoster } from '../data.js?v=2569.11.1-58';
+import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-58';
+import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-58';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-58';
+import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-58';
 
 const pref = { course: null, tab: 'scores', termId: null, level: '', subject: '' };
 const KIND = { score: 'คะแนนเก็บระหว่างภาค', final: 'สอบปลายภาค', indicator: 'ตัวชี้วัด (ผ/มผ)' };
@@ -72,7 +73,10 @@ export async function render(el, real) {
   if (canEdit && await syncCourse(ctx.db, course.id, master, data.items).catch(() => 0)) data = await loadCourse(ctx.db, course);
   const items = data.items;
   const byKind = (k) => items.filter((i) => i.kind === k);
-  if (!items.length && pref.tab !== 'items') pref.tab = 'items';
+  // แท็บประวัติ: ครูผู้สอนวิชานี้ ผู้ดูแลระบบ วิชาการ และ ผอ.
+  const canHistory = canEdit || ctx.isAcademic || ctx.isDirector;
+  if (pref.tab === 'history' && !canHistory) pref.tab = 'scores';
+  if (!items.length && !['items', 'history'].includes(pref.tab)) pref.tab = 'items';
 
   el.innerHTML = `
     <div class="page-head">
@@ -87,7 +91,7 @@ export async function render(el, real) {
     </div>
     ${tabGroups([
       { label: 'บันทึกผล', icon: 'scores', tabs: [{ key: 'scores', label: 'คะแนนและเกรด', disabled: !items.length }, { key: 'indicators', label: 'ตัวชี้วัด (ผ/มผ)' }] },
-      { label: 'ตั้งค่า', icon: 'setup', tabs: [{ key: 'items', label: 'ตั้งค่าช่องคะแนน' }] }], pref.tab)}
+      { label: 'ตั้งค่า', icon: 'setup', tabs: [{ key: 'items', label: 'ตั้งค่าช่องคะแนน' }, ...(canHistory ? [{ key: 'history', label: 'ประวัติ' }] : [])] }], pref.tab)}
     <div id="pane"></div>`;
   el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { pref.tab = b.dataset.tab; render(el, real); }));
   wireTabGroups(el); wireTerm();
@@ -99,6 +103,7 @@ export async function render(el, real) {
   $('#xls', el).addEventListener('click', () => exportDialog(ctx, course));
 
   if (pref.tab === 'items') return itemsTab(pane, ctx, course, data.items, canEdit, again, master);
+  if (pref.tab === 'history') return historyTab(pane, ctx, course, roster);
   if (!roster.length) { pane.innerHTML = '<div class="empty">ห้องนี้ยังไม่มีนักเรียน</div>'; return; }
   if (pref.tab === 'indicators' && !byKind('indicator').length) {
     pane.innerHTML = `<div class="card"><h3>วิชานี้ยังไม่มีตัวชี้วัด</h3><p class="small">เพิ่มรหัสตัวชี้วัดก่อน (เช่น ท 1.1 ม.1/1) แล้วจึงบันทึกผ่าน/ไม่ผ่านรายคนได้</p>
@@ -109,6 +114,35 @@ export async function render(el, real) {
   return pref.tab === 'indicators'
     ? indicatorsTab(pane, ctx, course, roster, data, canEdit)
     : scoresTab(pane, ctx, course, roster, data, canEdit, rounding, again);
+}
+
+// =====================================================================
+//  แท็บประวัติ: การแก้คะแนน ร/มส คะแนนเต็ม ช่องคะแนน และสัดส่วน (บันทึกโดยฐานข้อมูล ใหม่สุดก่อน)
+// =====================================================================
+async function historyTab(pane, ctx, course, roster) {
+  pane.innerHTML = '<p class="muted">กำลังโหลด…</p>';
+  let rows;
+  try { rows = await ctx.db.select('pp_change_log', { eq: { course_id: course.id }, order: ['id', 'desc'] }); }
+  catch { pane.innerHTML = '<div class="empty">ยังเปิดดูประวัติไม่ได้ (ผู้ดูแลระบบต้องรัน supabase/pp_change_log.sql ก่อน)</div>'; return; }
+  const stu = Object.fromEntries(roster.map((s) => [s.id, s]));
+  const who = (id) => (id ? ctx.profileById[id]?.full_name || 'ผู้ใช้ที่ถูกลบ' : 'ระบบ');
+  const when = (t) => { const d = new Date(t); return `${thaiDate(d, true)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const draw = (sid) => {
+    const list = sid ? rows.filter((r) => r.student_id === sid) : rows;
+    const name = (r) => (!r.student_id ? '<span class="muted">ทั้งวิชา</span>' : stu[r.student_id] ? `${stu[r.student_id].number ?? ''} ${esc(fullName(stu[r.student_id]))}` : '<span class="muted">นักเรียนที่ออกจากห้อง</span>');
+    pane.querySelector('#hist').innerHTML = list.length ? `<div class="tbl-wrap"><table class="tbl tbl-card"><thead><tr><th>เวลา</th><th>ผู้แก้</th><th>นักเรียน</th><th>ช่อง</th><th>รายการ</th><th>ค่าเดิม → ค่าใหม่</th></tr></thead><tbody>
+      ${list.map((r) => `<tr><td class="small" data-l="เวลา" style="white-space:nowrap">${when(r.at)}</td><td data-l="ผู้แก้">${esc(who(r.actor))}</td><td data-l="นักเรียน">${name(r)}</td>
+        <td data-l="ช่อง">${esc(r.item_title ?? '')}</td><td data-l="รายการ">${esc(FIELD_LABEL[r.field] ?? r.field)}</td>
+        <td data-l="ค่าเดิม → ค่าใหม่" style="white-space:nowrap">${esc(showValue(r.field, r.old_value))} → <b>${esc(showValue(r.field, r.new_value))}</b></td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">ยังไม่มีประวัติการแก้</div>';
+  };
+  pane.innerHTML = `<div class="card">
+    <div class="row" style="justify-content:space-between"><h2>ประวัติการแก้</h2>
+      <label class="field">นักเรียน<select id="h-stu"><option value="">ทุกคน (${rows.length} รายการ)</option>${roster.map((s) => `<option value="${esc(s.id)}">${s.number ?? ''} ${esc(fullName(s))}</option>`).join('')}</select></label></div>
+    <p class="small muted">ระบบบันทึกเองทุกครั้งที่คะแนน ผ/มผ ร/มส คะแนนเต็ม ช่องคะแนน หรือสัดส่วนเปลี่ยน ไม่ว่าจะแก้จากหน้านี้ นำเข้าไฟล์ หรือตัวชี้วัดกลาง · แก้หรือลบประวัติไม่ได้ · เริ่มบันทึกตั้งแต่เปิดใช้ ข้อมูลก่อนหน้านั้นไม่มีประวัติ</p>
+    <div id="hist"></div></div>`;
+  draw('');
+  $('#h-stu', pane).addEventListener('change', (e) => draw(e.target.value));
 }
 
 // =====================================================================
