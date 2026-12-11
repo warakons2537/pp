@@ -1,18 +1,19 @@
-import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-60';
-import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-60';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-60';
-import { ROUNDING } from '../grading.js?v=2569.11.1-60';
-import { excelRefToRows } from '../assess.js?v=2569.11.1-60';
-import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-60';
-import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-60';
-import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-60';
-import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-60';
-import { clearGrowthRef } from '../data.js?v=2569.11.1-60';
-import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-60';
-import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-60';
-import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-60';
-import { adminSetPassword } from '../password.js?v=2569.11.1-60';
-import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-60';
+import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-61';
+import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-61';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-61';
+import { ROUNDING } from '../grading.js?v=2569.11.1-61';
+import { excelRefToRows } from '../assess.js?v=2569.11.1-61';
+import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-61';
+import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-61';
+import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-61';
+import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-61';
+import { skippedText } from '../indicators.js?v=2569.11.1-61';
+import { clearGrowthRef } from '../data.js?v=2569.11.1-61';
+import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-61';
+import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-61';
+import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-61';
+import { adminSetPassword } from '../password.js?v=2569.11.1-61';
+import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-61';
 
 let tab = 'school';
 const PP_ROLES = [['academic', 'วิชาการ'], ['director', 'ผอ.']];
@@ -299,7 +300,7 @@ function subjects(pane, ctx, run) {
     try { res = await indicatorImportFlow(ctx, file); } catch (err) { toast(err.message, 'err'); return; }
     if (!res) return;
     if (res.errors.length) await modal('นำเข้าไม่ครบ', `<ul class="small">${res.errors.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`, { okText: 'ตกลง', cancelText: '' });
-    run(async () => {}, `เพิ่มตัวชี้วัดกลาง ${res.added} ตัว ใน ${res.subjects} วิชา · ใส่ลง ${res.rooms} ห้อง (${res.synced} ช่อง)`);
+    run(async () => {}, `เพิ่มตัวชี้วัดกลาง ${res.added} ตัว ใน ${res.subjects} วิชา · ใส่ลง ${res.rooms} ห้อง (${res.synced} ช่อง)${skippedText(ctx, res.skipped)}`);
   });
   $('#imp-teach', pane).addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';
@@ -472,7 +473,7 @@ async function growth(pane, ctx, run) {
   $('#g-tpl', pane).href = URL.createObjectURL(new Blob(['\ufeff' + tpl], { type: 'text/csv' }));
   const upsertRows = async (rows) => { for (let i = 0; i < rows.length; i += 500) await ctx.db.upsert('growth_reference', rows.slice(i, i + 500), 'ref_set,sex,basis,key,measure'); clearGrowthRef(); };
   $('#load-excel', pane).addEventListener('click', () => run(async () => {
-    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-60');
+    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-61');
     await upsertRows(excelRefToRows(EXCEL_AGE, EXCEL_HT));
   }, 'โหลดตารางจาก Excel เดิมแล้ว'));
   pane.querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () =>

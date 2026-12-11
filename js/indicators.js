@@ -4,7 +4,8 @@
 //  - ใส่ลงแต่ละห้อง (assessment_items kind = indicator) เฉพาะตัวที่ห้องนั้นยังไม่มี ไม่ลบ/แทนของเดิม
 //  - จัดรูปแบบรหัสให้สม่ำเสมอ และอ่านรายการจากเล่ม ปพ.5-6 เดิม (แผ่น "รายวิชา" + "วิชาที่ n" แถว 5)
 // =====================================================================
-import { codeLevel } from './subject-import.js?v=2569.11.1-60';
+import { codeLevel } from './subject-import.js?v=2569.11.1-61';
+import { isLocked } from './course-status.js?v=2569.11.1-61';
 
 const DIGIT = '0-9๐-๙';
 const arabic = (s) => String(s).replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0E50));
@@ -74,11 +75,26 @@ export async function syncCourse(db, courseId, master, items = null) {
 // ห้องที่ผู้ใช้นี้ใส่รายการกลางให้ได้ (ผู้ดูแลระบบ = ทุกห้อง · ครู = ห้องที่สอน) ของภาคเรียนปัจจุบัน
 export const syncableCourses = (ctx, subjectId) => (ctx.isAdmin ? ctx.courses : ctx.myCourses).filter((k) => k.subject_id === subjectId);
 
+// วิชาที่ล็อกอยู่ (ส่งผลแล้วขึ้นไป) ในรายการนี้ · ยังไม่ได้รัน pp_course_status.sql = ไม่มีวิชาล็อก
+export async function lockedIds(db, ids) {
+  if (!ids.length) return new Set();
+  const rows = await db.select('pp_course_status', { in: { course_id: ids } }).catch(() => []);
+  return new Set(rows.filter(isLocked).map((r) => r.course_id));
+}
+// ข้อความบอกห้องที่ข้ามเพราะล็อก (ว่าง = ไม่ได้ข้าม)
+export const skippedText = (ctx, list) => (list.length
+  ? ` · ข้าม ${list.length} ห้องที่ส่งผลแล้ว (ล็อกอยู่): ${list.map((k) => ctx.courseLabel(k)).join(', ')}` : '');
+
+// ใส่รายการกลางลงทุกห้องที่ใส่ได้ ข้ามห้องที่ล็อกอยู่ · คืน { added, rooms, skipped: [วิชาที่ข้าม] }
 export async function syncSubject(ctx, subjectId) {
   const master = await ctx.db.select('subject_indicators', { eq: { subject_id: subjectId } });
+  const all = syncableCourses(ctx, subjectId); const locked = await lockedIds(ctx.db, all.map((k) => k.id));
   let added = 0; let rooms = 0;
-  for (const k of syncableCourses(ctx, subjectId)) { const n = await syncCourse(ctx.db, k.id, master); added += n; if (n) rooms++; }
-  return { added, rooms };
+  for (const k of all) {
+    if (locked.has(k.id)) continue;
+    const n = await syncCourse(ctx.db, k.id, master); added += n; if (n) rooms++;
+  }
+  return { added, rooms, skipped: all.filter((k) => locked.has(k.id)) };
 }
 
 // ---------------------------------------------------------------------

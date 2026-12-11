@@ -5,7 +5,7 @@
 //     ส่วนอื่น (คะแนน 0 ร มส ตั้งค่า) ต้องออนไลน์ เพราะมีการตรวจเงื่อนไขมากกว่า
 // ฟังก์ชันที่ห้ามจำผลไว้ในเครื่อง (ข้อมูลส่วนบุคคลที่ผู้ใช้ไม่ได้ล็อกอิน เช่น นักเรียนตรวจผลของตัวเอง)
 const NO_CACHE = new Set(['remedial_lookup', 'student_grades', 'admin_set_password',
-  'pp_submit', 'pp_withdraw', 'pp_check', 'pp_return', 'pp_approve']);  // คำสั่งเปลี่ยนสถานะผลการเรียน: ห้ามใช้ผลที่จำไว้
+  'pp_submit', 'pp_withdraw', 'pp_check', 'pp_return', 'pp_approve', 'pp_admin_unlock']);  // คำสั่งเปลี่ยนสถานะผลการเรียน: ห้ามใช้ผลที่จำไว้
 export const QUEUE_TABLES = new Set(['daily_attendance', 'period_attendance', 'meal_checks']);
 
 const NET = /failed to fetch|networkerror|network request failed|load failed|fetch failed|err_internet|err_network|timeout|ขาดการเชื่อมต่อ/i;
