@@ -1,0 +1,59 @@
+// สถานะผลการเรียนรายวิชา: ชื่อสถานะ และกติกาเปลี่ยนสถานะ (เหมือนฟังก์ชัน pp_* ใน supabase/pp_course_status.sql)
+// ใช้ในโหมดทดลอง และใช้ตัดสินว่าจะแสดงปุ่มไหน (ฐานข้อมูลจริงตรวจซ้ำเสมอ)
+
+export const STATUS_LABEL = {
+  draft: 'กำลังกรอก', submitted: 'ส่งแล้ว รอวิชาการ', checked: 'ตรวจแล้ว รอ ผอ.',
+  approved: 'อนุมัติแล้ว', edit_requested: 'ขอแก้ไข รอพิจารณา', reopened: 'เปิดให้แก้',
+};
+export const STATUS_CHIP = {
+  draft: '', submitted: 'chip-info', checked: 'chip-info', approved: 'chip-ok', edit_requested: 'chip-warn', reopened: 'chip-warn',
+};
+export const ACTION_LABEL = { submit: 'ส่งผล', withdraw: 'ถอนการส่ง', check: 'ผ่าน', return: 'ส่งกลับ', approve: 'อนุมัติ' };
+
+// แถวสถานะของวิชา (ไม่มีแถว = กำลังกรอก)
+export const statusOf = (row) => row?.status || 'draft';
+
+// สถานะต้นทางที่ทำแต่ละขั้นได้ และปลายทาง ('back' = กำลังกรอก หรือเปิดให้แก้ถ้ามาจากคำขอแก้)
+const RULES = {
+  submit: { from: ['draft', 'reopened'], to: 'submitted' },
+  withdraw: { from: ['submitted'], to: 'back' },
+  check: { from: ['submitted'], to: 'checked' },
+  return: { from: ['submitted', 'checked'], to: 'back' },
+  approve: { from: ['checked'], to: 'approved' },
+};
+
+// who = { teaches, admin, academic, director } ของผู้กด · คืนข้อความเหตุผลถ้าทำไม่ได้ (ว่าง = ทำได้)
+export function denyReason(action, row, who, { reason = '', onBehalf = false } = {}) {
+  const st = statusOf(row);
+  if (action === 'submit' && !(who.admin || who.teaches)) return 'ส่งผลได้เฉพาะครูผู้สอนวิชานี้';
+  if (action === 'withdraw' && !(who.admin || who.teaches)) return 'ถอนการส่งได้เฉพาะครูผู้สอนวิชานี้';
+  if (action === 'check' && !who.academic) return 'ตรวจผลได้เฉพาะวิชาการ';
+  if (action === 'return') {
+    if (!String(reason).trim()) return 'ต้องเขียนเหตุผลที่ส่งกลับ';
+    if (st === 'submitted' && !who.academic) return 'ส่งกลับได้เฉพาะวิชาการ';
+    if (st === 'checked' && !who.director) return 'ส่งกลับได้เฉพาะ ผอ.';
+  }
+  if (action === 'approve') {
+    if (onBehalf && !who.academic) return 'อนุมัติแทน ผอ. ได้เฉพาะวิชาการ';
+    if (!onBehalf && !who.director) return 'อนุมัติได้เฉพาะ ผอ.';
+  }
+  if (!RULES[action]) return 'ไม่รู้จักขั้นนี้';
+  if (!RULES[action].from.includes(st)) return `ทำขั้นนี้ไม่ได้ เพราะสถานะของวิชาเปลี่ยนไปแล้ว (ตอนนี้: ${STATUS_LABEL[st]})`;
+  return '';
+}
+
+// เปลี่ยนสถานะ (ตรวจด้วย denyReason ก่อน) คืน { row, event }
+export function applyAction(action, row, courseId, actor, { reason = null, onBehalf = false, snapshot = null } = {}, now = new Date().toISOString()) {
+  const cur = { course_id: courseId, status: 'draft', reopened: false, on_behalf: false, ...(row || {}) };
+  const from = statusOf(cur);
+  const dest = RULES[action].to === 'back' ? (cur.reopened ? 'reopened' : 'draft') : RULES[action].to;
+  const next = { ...cur, status: dest, last_by: actor, updated_at: now };
+  if (action === 'submit') Object.assign(next, { submitted_by: actor, submitted_at: now, checked_by: null, checked_at: null,
+    approved_by: null, approved_at: null, on_behalf: false, last_reason: null });
+  if (action === 'check') Object.assign(next, { checked_by: actor, checked_at: now });
+  if (action === 'approve') Object.assign(next, { approved_by: actor, approved_at: now, on_behalf: !!onBehalf, snapshot, reopened: false });
+  if (action === 'return') next.last_reason = String(reason).trim();
+  const event = { at: now, actor, course_id: courseId, action, from_status: from, to_status: dest,
+    reason: action === 'return' ? String(reason).trim() : null, on_behalf: action === 'approve' && !!onBehalf };
+  return { row: next, event };
+}

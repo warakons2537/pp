@@ -1,10 +1,10 @@
 import { esc, $, toast, options, roomName, fullName, iso, fromIso, todayIso, thaiDate, daysInMonth,
-  THAI_MONTHS, THAI_DOW, STATUS, nextStatus } from '../util.js?v=2569.11.1-58';
-import { attachSheet } from '../sheet.js?v=2569.11.1-58';
-import { attachBulk } from '../bulk.js?v=2569.11.1-58';
-import { onSwipe } from '../swipe.js?v=2569.11.1-58';
-import { getRoster, termMonths, enrolledOn } from '../data.js?v=2569.11.1-58';
-import { loadSchoolDays, dayMapOf, isHoliday, KIND_SHORT } from '../holidays.js?v=2569.11.1-58';
+  THAI_MONTHS, THAI_DOW, STATUS, nextStatus } from '../util.js?v=2569.11.1-59';
+import { attachSheet } from '../sheet.js?v=2569.11.1-59';
+import { attachBulk } from '../bulk.js?v=2569.11.1-59';
+import { onSwipe } from '../swipe.js?v=2569.11.1-59';
+import { getRoster, termMonths, enrolledOn } from '../data.js?v=2569.11.1-59';
+import { loadSchoolDays, dayMapOf, isHoliday, KIND_SHORT } from '../holidays.js?v=2569.11.1-59';
 
 // เช็กชื่อประจำวัน: เดือนของภาคเรียนปัจจุบัน · รายชื่อตามนักเรียนที่อยู่ในห้องวันนั้น (ย้ายเข้า/ออกกลางปี)
 const DAILY = {

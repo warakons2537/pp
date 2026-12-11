@@ -1,11 +1,12 @@
-import { attachSheet } from '../sheet.js?v=2569.11.1-58';
-import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-58';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-58';
-import { courseRoster } from '../data.js?v=2569.11.1-58';
-import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-58';
-import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-58';
-import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-58';
-import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-58';
+import { attachSheet } from '../sheet.js?v=2569.11.1-59';
+import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-59';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-59';
+import { courseRoster } from '../data.js?v=2569.11.1-59';
+import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-59';
+import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-59';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-59';
+import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-59';
+import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses } from '../indicators.js?v=2569.11.1-59';
 
 const pref = { course: null, tab: 'scores', termId: null, level: '', subject: '' };
 const KIND = { score: 'คะแนนเก็บระหว่างภาค', final: 'สอบปลายภาค', indicator: 'ตัวชี้วัด (ผ/มผ)' };
@@ -89,6 +90,7 @@ export async function render(el, real) {
         <label class="field">วิชา/ห้อง${shown.length !== list.length ? ` (${shown.length}/${list.length})` : ''}<select id="course">${options(shown, course.id, ctx.courseLabel)}</select></label>
         <button class="btn" id="xls" ${items.length ? '' : 'disabled'} title="ไฟล์ Excel แบบบันทึกผลสัมฤทธิ์ (แผ่นงานผลสัมฤทธิ์) มีสูตรคำนวณ แก้ต่อใน Excel ได้">ส่งออก Excel</button></div>
     </div>
+    <div id="cstat"></div>
     ${tabGroups([
       { label: 'บันทึกผล', icon: 'scores', tabs: [{ key: 'scores', label: 'คะแนนและเกรด', disabled: !items.length }, { key: 'indicators', label: 'ตัวชี้วัด (ผ/มผ)' }] },
       { label: 'ตั้งค่า', icon: 'setup', tabs: [{ key: 'items', label: 'ตั้งค่าช่องคะแนน' }, ...(canHistory ? [{ key: 'history', label: 'ประวัติ' }] : [])] }], pref.tab)}
@@ -101,6 +103,7 @@ export async function render(el, real) {
   const pane = $('#pane', el);
   const again = () => render(el, real);
   $('#xls', el).addEventListener('click', () => exportDialog(ctx, course));
+  statusBar($('#cstat', el), ctx, course, canEdit, again);
 
   if (pref.tab === 'items') return itemsTab(pane, ctx, course, data.items, canEdit, again, master);
   if (pref.tab === 'history') return historyTab(pane, ctx, course, roster);
@@ -114,6 +117,42 @@ export async function render(el, real) {
   return pref.tab === 'indicators'
     ? indicatorsTab(pane, ctx, course, roster, data, canEdit)
     : scoresTab(pane, ctx, course, roster, data, canEdit, rounding, again);
+}
+
+// =====================================================================
+//  แถบสถานะผลการเรียนของวิชา + ปุ่มส่งผล / ถอนการส่ง (ครูผู้สอนและผู้ดูแลระบบ)
+// =====================================================================
+async function statusBar(box, ctx, course, canEdit, again) {
+  let row;
+  try { [row] = await ctx.db.select('pp_course_status', { eq: { course_id: course.id } }); }
+  catch { return; }                                   // ยังไม่ได้รัน pp_course_status.sql = ไม่แสดงแถบ
+  const st = statusOf(row);
+  const who = (id) => ctx.profileById[id]?.full_name || 'ผู้ใช้ที่ถูกลบ';
+  const when = (t) => { const d = new Date(t); return `${thaiDate(d, true)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const note = st === 'submitted' ? `ส่งโดย ${who(row.submitted_by)} เมื่อ ${when(row.submitted_at)}`
+    : st === 'checked' ? `วิชาการตรวจผ่านโดย ${who(row.checked_by)} เมื่อ ${when(row.checked_at)}`
+    : st === 'approved' ? `อนุมัติโดย ${who(row.approved_by)}${row.on_behalf ? ' (แทน ผอ.)' : ''} เมื่อ ${when(row.approved_at)}`
+    : '';
+  const back = ['draft', 'reopened'].includes(st) && row?.last_reason ? `ถูกส่งกลับโดย ${who(row.last_by)}: ${row.last_reason}` : '';
+  const btn = !canEdit ? '' : ['draft', 'reopened'].includes(st) ? '<button class="btn btn-primary btn-sm" id="cs-submit">ส่งผล</button>'
+    : st === 'submitted' ? '<button class="btn btn-sm" id="cs-withdraw">ถอนการส่ง</button>' : '';
+  box.innerHTML = `<div class="card row" style="justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+    <div><b>ผลการเรียนวิชานี้:</b> <span class="chip ${STATUS_CHIP[st]}">${esc(STATUS_LABEL[st])}</span>
+      ${note ? `<span class="small muted">${esc(note)}</span>` : ''}
+      ${back ? `<div class="notice" style="margin-top:6px">${esc(back)}</div>` : ''}</div>
+    ${btn}</div>`;
+  const act = async (name, ok) => {
+    try { await ctx.db.rpc(name, { p_course: course.id }); toast(ok); again(); }
+    catch (err) { toast(err.message, 'err'); again(); }
+  };
+  $('#cs-submit', box)?.addEventListener('click', async () => {
+    if (!await confirmBox(`ส่งผลการเรียนวิชา ${ctx.courseLabel(course)} ให้วิชาการตรวจ? ถอนการส่งได้จนกว่าวิชาการจะตรวจ`, 'ส่งผล')) return;
+    act('pp_submit', 'ส่งผลแล้ว');
+  });
+  $('#cs-withdraw', box)?.addEventListener('click', async () => {
+    if (!await confirmBox(`ถอนการส่งผลวิชา ${ctx.courseLabel(course)} กลับมาเป็นกำลังกรอก?`, 'ถอนการส่ง')) return;
+    act('pp_withdraw', 'ถอนการส่งแล้ว');
+  });
 }
 
 // =====================================================================
