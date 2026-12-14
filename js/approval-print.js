@@ -1,7 +1,7 @@
 // ขั้นที่ 7 ของการล็อกผลการเรียน: สถานะการอนุมัติในหน้าพิมพ์ ปพ. และรายงานการแก้ไขผลการเรียนหลังอนุมัติ
 // ส่วนคำนวณล้วน (ไม่แตะหน้าจอ) ทดสอบได้ใน tests/approval-print.test.mjs
-import { statusOf } from './course-status.js?v=2569.11.1-63';
-import { iso } from './util.js?v=2569.11.1-63';
+import { statusOf } from './course-status.js?v=2569.11.1-64';
+import { iso } from './util.js?v=2569.11.1-64';
 
 // ผลที่อนุมัติแล้ว = อนุมัติแล้ว หรือกำลังขอแก้ (เกรดยังเป็นของที่อนุมัติ และยังล็อกอยู่)
 export const APPROVED = ['approved', 'edit_requested'];

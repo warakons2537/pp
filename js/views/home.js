@@ -1,9 +1,10 @@
-import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-63';
-import { getRoster, termRange } from '../data.js?v=2569.11.1-63';
-import { icon } from '../icons.js?v=2569.11.1-63';
-import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-63';
-import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-63';
-import { todoCounts } from '../review-core.js?v=2569.11.1-63';
+import { esc, roomName, thaiDate, todayIso, fullName, iso, fromIso, THAI_DOW, levelName } from '../util.js?v=2569.11.1-64';
+import { getRoster, termRange } from '../data.js?v=2569.11.1-64';
+import { icon } from '../icons.js?v=2569.11.1-64';
+import { MENU_ORDER, plain, hasNoDuties } from '../menus.js?v=2569.11.1-64';
+import { loadSchoolDays, KIND_SHORT } from '../holidays.js?v=2569.11.1-64';
+import { todoCounts } from '../review-core.js?v=2569.11.1-64';
+import { roomTodo } from '../room-status.js?v=2569.11.1-64';
 
 export async function render(el, ctx) {
   const { db } = ctx;
@@ -42,6 +43,9 @@ export async function render(el, ctx) {
   // ผลการเรียนที่รอฉัน: วิชาการ รอตรวจ · ผอ. รออนุมัติ · ครู วิชาของฉันที่ถูกส่งกลับ (ยังไม่ได้รัน SQL = ไม่แสดง)
   const statusRows = await db.select('pp_course_status').catch(() => []);
   const wait = todoCounts(statusRows, { courseIds: ctx.courses.map((k) => k.id), myCourseIds: ctx.myCourses.map((k) => k.id), isAcademic: ctx.isAcademic, isDirector: ctx.isDirector });
+  // ผลประจำชั้นรายห้อง: วิชาการ รอตรวจ · ผอ. รออนุมัติ · ครูประจำชั้น ห้องของฉันที่ถูกส่งกลับ
+  const roomRows = await db.select('pp_room_status', { eq: { term_id: ctx.term.id } }).catch(() => []);
+  const rwait = roomTodo(roomRows, { termId: ctx.term.id, myRoomIds: rooms.map((c) => c.id), isAcademic: ctx.isAcademic, isDirector: ctx.isDirector });
   // ผอ.: ผู้ดูแลระบบปลดล็อกฉุกเฉินในช่วง 14 วัน (ปลดล็อกได้เฉพาะผู้ดูแลระบบ จึงแจ้ง ผอ. ให้รู้ทุกครั้ง)
   const unlocks = ctx.isDirector ? await db.select('pp_approval_events', { eq: { action: 'admin_unlock' }, gte: { at: new Date(Date.now() - 14 * 864e5).toISOString() } }).catch(() => []) : [];
   const unlockNames = [...new Set(unlocks.map((e) => ctx.courseById[e.course_id]).filter(Boolean).map((k) => `${k.subject?.code ?? ''} ${roomName(k.classroom)}`))];
@@ -64,6 +68,9 @@ export async function render(el, ctx) {
     ...(wait.review && ctx.menus.has('review') ? [`<a href="#review"><span class="dot" style="background:var(--amber)"></span><span>ผลการเรียนรอตรวจ ${wait.review} วิชา</span></a>`] : []),
     ...(wait.approve && ctx.menus.has('approve') ? [`<a href="#approve"><span class="dot" style="background:var(--amber)"></span><span>ผลการเรียนรออนุมัติ ${wait.approve} วิชา</span></a>`] : []),
     ...(wait.returned ? [`<a href="#scores"><span class="dot" style="background:var(--red)"></span><span>ผลการเรียนถูกส่งกลับให้แก้ ${wait.returned} วิชา${returned.length <= 3 ? `: ${esc(returned.map((k) => `${k.subject?.code ?? ''} ${roomName(k.classroom)}`).join(', '))}` : ''}</span></a>`] : []),
+    ...(rwait.review && ctx.menus.has('review') ? [`<a href="#review"><span class="dot" style="background:var(--amber)"></span><span>ผลประจำชั้นรอตรวจ ${rwait.review} ห้อง</span></a>`] : []),
+    ...(rwait.approve && ctx.menus.has('approve') ? [`<a href="#approve"><span class="dot" style="background:var(--amber)"></span><span>ผลประจำชั้นรออนุมัติ ${rwait.approve} ห้อง</span></a>`] : []),
+    ...(rwait.returned ? [`<a href="#traits"><span class="dot" style="background:var(--red)"></span><span>ผลประจำชั้นถูกส่งกลับให้แก้ ${rwait.returned} ห้อง</span></a>`] : []),
     ...(wait.editReq && ctx.menus.has('approve') ? [`<a href="#approve"><span class="dot" style="background:var(--amber)"></span><span>คำขอแก้ไขผลการเรียนรอพิจารณา ${wait.editReq} วิชา</span></a>`] : []),
     ...(wait.allowed ? [`<a href="#scores"><span class="dot" style="background:var(--amber)"></span><span>คำขอแก้ไขได้รับอนุญาต ${wait.allowed} วิชา แก้แล้วส่งผลใหม่${allowed.length <= 3 ? `: ${esc(names(allowed))}` : ''}</span></a>`] : []),
     ...(unlocks.length ? [`<a href="#approve"><span class="dot" style="background:var(--red)"></span><span>ผู้ดูแลระบบปลดล็อกผลการเรียนฉุกเฉิน ${unlocks.length} ครั้งใน 14 วันที่ผ่านมา${unlockNames.length && unlockNames.length <= 3 ? `: ${esc(unlockNames.join(', '))}` : ''}</span></a>`] : []),
@@ -87,7 +94,7 @@ export async function render(el, ctx) {
     ${hasNoDuties(ctx) ? '<div class="notice">คุณยังไม่ได้รับมอบหมายเป็นครูประจำชั้นหรือครูผู้สอน — กรุณาแจ้งผู้ดูแลระบบให้กำหนดห้องและวิชา หรือเปิดเมนูที่ต้องการให้</div>' : ''}
     <div class="card"><div class="card-title">${icon('home')}เมนูลัด</div>
       <nav class="apps">${APPS.map(([v, label]) => `<a href="#${v}" data-v="${v}"><span class="tile">${icon(v)}</span><span>${label}</span></a>`).join('')}</nav></div>
-    ${(rooms.length && can('daily')) || pendingRem || wait.review || wait.approve || wait.returned || wait.editReq || wait.allowed || unlocks.length ? `<div class="todo">${todo.length ? todo.join('') : `<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`}</div>` : ''}
+    ${(rooms.length && can('daily')) || pendingRem || wait.review || wait.approve || wait.returned || rwait.review || rwait.approve || rwait.returned || wait.editReq || wait.allowed || unlocks.length ? `<div class="todo">${todo.length ? todo.join('') : `<a href="#daily"><span class="dot" style="background:var(--green)"></span><span>เช็กชื่อวันนี้ครบทุกห้องแล้ว</span></a>`}</div>` : ''}
 
     ${rooms.length ? `<h2>ห้องที่ดูแล</h2>
     <div class="grid">${cards.map(({ c, roster, todayRows, series, risk, absent, meal, mealMarked }) => `

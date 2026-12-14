@@ -1,11 +1,12 @@
 // ตรวจผลการเรียน (วิชาการ) และ อนุมัติผลการเรียน (ผอ.)
 //   รายวิชาของภาคเรียนปัจจุบัน แยกตามห้อง · สถานะ · จำนวน * 0 ร มส · กดดูคะแนน (อ่านอย่างเดียว)
 //   เลือกหลายวิชาแล้วผ่าน/ส่งกลับ/อนุมัติพร้อมกัน · ฐานข้อมูลตรวจสิทธิ์และสถานะซ้ำทุกครั้ง
-import { esc, $, toast, modal, confirmBox, roomName, fullName } from '../util.js?v=2569.11.1-63';
-import { courseRoster } from '../data.js?v=2569.11.1-63';
-import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-63';
-import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-63';
-import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-63';
+import { esc, $, toast, modal, confirmBox, roomName, fullName } from '../util.js?v=2569.11.1-64';
+import { courseRoster } from '../data.js?v=2569.11.1-64';
+import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-64';
+import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-64';
+import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-64';
+import { roomSection } from './review-rooms.js?v=2569.11.1-64';
 
 const pref = { academic: 'wait', director: 'wait' };
 const TITLE = { academic: 'ตรวจผลการเรียน', director: 'อนุมัติผลการเรียน' };
@@ -86,7 +87,8 @@ async function render(el, ctx, mode) {
               <div class="small muted" data-req="${k.id}">นักเรียน: ${reqOf[k.id]?.students?.length ? `${reqOf[k.id].students.length} คน` : 'ทั้งวิชา'}</div>` : ''}</td>
           ${['star', 'zero', 'r', 'ms'].map((c) => `<td class="n" data-l="${{ star: '*', zero: '0', r: 'ร', ms: 'มส' }[c]}" data-c="${c}">…</td>`).join('')}
           <td class="n"><button class="btn btn-sm btn-ghost" data-open="${k.id}">ดูคะแนน</button></td></tr>`; }).join('')}
-      </tbody></table></div></div>`).join('') || `<div class="empty">${f === 'wait' ? `ตอนนี้ไม่มีวิชาที่รอ${mode === 'academic' ? 'ตรวจ' : 'อนุมัติ'}` : 'ไม่มีวิชาในกลุ่มนี้'}</div>`}`;
+      </tbody></table></div></div>`).join('') || `<div class="empty">${f === 'wait' ? `ตอนนี้ไม่มีวิชาที่รอ${mode === 'academic' ? 'ตรวจ' : 'อนุมัติ'}` : 'ไม่มีวิชาในกลุ่มนี้'}</div>`}
+    <div id="rv-rooms" style="margin-top:12px"></div>`;
 
   $('#rv-f', el).addEventListener('change', (e) => { pref[mode] = e.target.value; again(); });
   el.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => ctx.go('scores', { course: b.dataset.open, tab: 'scores' })));
@@ -149,6 +151,7 @@ async function render(el, ctx, mode) {
     run(acts.find((a) => a.key === 'approve'), ids);
   }));
   sync();
+  roomSection($('#rv-rooms', el), ctx, mode, f, again).catch(() => {});
   if (mode === 'director') el.querySelectorAll('[data-approveroom]').forEach((b) => {
     const n = splitByAction(acts[0], shown.filter((k) => k.classroom_id === b.dataset.approveroom).map((k) => k.id), statusById, who).ok.length;
     b.disabled = !n; b.textContent = n ? `อนุมัติทั้งห้อง (${n})` : 'อนุมัติทั้งห้อง';

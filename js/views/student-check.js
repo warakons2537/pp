@@ -2,9 +2,9 @@
 //  - 0 ร มส: กรอกช่องใดช่องหนึ่งก็ได้ (ชื่อ / นามสกุล / เลขประจำตัว)
 //  - ผลการเรียน: กรอกอย่างน้อย 2 ช่อง (เข้มกว่า เพราะเป็นผลทั้งหมด) ต้องเป็นภาคเรียนที่ผู้ดูแลระบบเปิดให้ดู และเฉพาะวิชาที่ ผอ. อนุมัติแล้ว
 //  - ที่กรอกตรงกับนักเรียนหลายคน = ไม่แสดงข้อมูลใคร ให้กรอกช่องอื่นเพิ่ม
-import { esc, $, toast } from '../util.js?v=2569.11.1-63';
-import { CAUSES, PLANS, STATUS } from '../remedial.js?v=2569.11.1-63';
-import { computeStudent, fmtGrade, gpa, weightOf } from '../grading.js?v=2569.11.1-63';
+import { esc, $, toast } from '../util.js?v=2569.11.1-64';
+import { CAUSES, PLANS, STATUS } from '../remedial.js?v=2569.11.1-64';
+import { computeStudent, fmtGrade, gpa, weightOf } from '../grading.js?v=2569.11.1-64';
 
 const FIELDS = ['first', 'last', 'code'];
 const filled = (f) => FIELDS.filter((k) => String(f[k] || '').trim()).length;
