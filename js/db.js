@@ -2,11 +2,11 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-62';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-62';
-import { seedDemo } from './demo-data.js?v=2569.11.1-62';
-import { diffRows } from './change-log.js?v=2569.11.1-62';
-import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-62';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-63';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-63';
+import { seedDemo } from './demo-data.js?v=2569.11.1-63';
+import { diffRows } from './change-log.js?v=2569.11.1-63';
+import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-63';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -234,7 +234,7 @@ function demoDb() {
           absent: c('absent'), school_days: days, pct: days ? Math.round(10000 * came / days) / 100 : null };
       });
     },
-    // ผลการเรียนของนักเรียน (ต้องกรอก ≥ 2 ช่อง · เฉพาะภาคที่เปิดให้ดู) — เหมือน student_grades ใน student_grades.sql
+    // ผลการเรียนของนักเรียน (ต้องกรอก ≥ 2 ช่อง · เฉพาะภาคที่เปิดให้ดู · เฉพาะวิชาที่อนุมัติแล้ว) — เหมือน student_grades ใน student_grades.sql
     student_grades({ p_first, p_last, p_code }) {
       const n = (x) => String(x ?? '').trim().toLowerCase();
       if ([p_first, p_last, p_code].filter((x) => n(x)).length < 2) return [];
@@ -243,7 +243,8 @@ function demoDb() {
       if (hit.length > 1) return [{ matches: hit.length }];
       const st = hit[0]; const rounding = T('school_settings')[0]?.score_rounding || 'floor';
       const rooms = T('enrollments').filter((e) => e.student_id === st.id).map((e) => e.classroom_id);
-      return T('courses').filter((k) => rooms.includes(k.classroom_id) && T('terms').find((t) => t.id === k.term_id)?.grades_released).map((k) => {
+      const ok = (k) => ['approved', 'edit_requested'].includes(T('pp_course_status').find((x) => x.course_id === k.id)?.status);
+      return T('courses').filter((k) => rooms.includes(k.classroom_id) && T('terms').find((t) => t.id === k.term_id)?.grades_released && ok(k)).map((k) => {
         const t = T('terms').find((x) => x.id === k.term_id); const sj = T('subjects').find((x) => x.id === k.subject_id);
         const cl = T('classrooms').find((x) => x.id === k.classroom_id); const cr = T('course_results').find((x) => x.course_id === k.id && x.student_id === st.id);
         const items = T('assessment_items').filter((i) => i.course_id === k.id).sort((a, b) => a.sort_order - b.sort_order);

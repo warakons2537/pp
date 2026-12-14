@@ -1,21 +1,21 @@
 import { esc, $, options, roomName, fullName, levelName, iso, fromIso, daysInMonth, thaiDate, todayIso,
-  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-62';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-62';
-import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-62';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-62';
-import { p5Report, gradesReport, achieveReport } from './report-grades.js?v=2569.11.1-62';
-import { mealsReport } from './report-meals.js?v=2569.11.1-62';
-import { remedialReport } from './report-remedial.js?v=2569.11.1-62';
-import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-62';
-import { hwFormReport } from './report-hwform.js?v=2569.11.1-62';
-import { dutyReport, wireDuty } from './report-duty.js?v=2569.11.1-62';
-import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-62';
-import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-62';
+  THAI_MONTHS, THAI_MONTHS_SHORT, STATUS } from '../util.js?v=2569.11.1-63';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
+import { getRoster, dropLeft, courseRoster, termRoster, termMonths, termRange, roundsOfTerm, termOfRound, roundInTerm } from '../data.js?v=2569.11.1-63';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-63';
+import { p5Report, gradesReport, achieveReport, editReport } from './report-grades.js?v=2569.11.1-63';
+import { mealsReport } from './report-meals.js?v=2569.11.1-63';
+import { remedialReport } from './report-remedial.js?v=2569.11.1-63';
+import { homeroomPages, wireHomeroom, termWeeks, mondayOf, weekDays, weeksBetween } from './report-homeroom.js?v=2569.11.1-63';
+import { hwFormReport } from './report-hwform.js?v=2569.11.1-63';
+import { dutyReport, wireDuty } from './report-duty.js?v=2569.11.1-63';
+import { nutritionReport, growthReport, traitReport } from './report-assess.js?v=2569.11.1-63';
+import { loadListOpts, listControls, wireListControls, roomsInScope, listGroups, listPages, applyPick, pickerHtml, wirePicker } from './report-list.js?v=2569.11.1-63';
 
 const pref = { tab: 'month', room: null, ym: null, course: null, round: null, wk: null, wk2: null, hwAll: true, hwBlank: false, dutyAbsentOnly: false };   // wk–wk2 = ช่วงสัปดาห์ (วันจันทร์) ของโฮมรูม · hwAll/hwBlank = แบบบันทึกน้ำหนัก-ส่วนสูง   // round = ลำดับในปีการศึกษา 1–8 (ภาค 1 = 1–4 · ภาค 2 = 5–8)
 const TABS = { month: 'เวลาเรียนประจำเดือน', term: 'สรุปเวลาเรียนภาคเรียน', course: 'เวลาเรียนรายวิชา (มส)', list: 'รายชื่อนักเรียน', homeroom: 'บันทึกกิจกรรมโฮมรูม', duty: 'เวรประจำวัน', meals: 'อาหารกลางวันประจำเดือน',
-  p5: 'ปพ.5 รายวิชา', grades: 'ผลการเรียนรายชั้น', remedial: 'ติดตามแก้ 0 ร มส (ม.)', achieve: 'สรุปผลสัมฤทธิ์', growth: 'น้ำหนัก-ส่วนสูงรายภาค', hwform: 'ตารางบันทึกน้ำหนัก-ส่วนสูง', nutrition: 'ภาวะโภชนาการ', traitsum: 'คุณลักษณะ/กิจกรรม' };
-const COURSE_TABS = ['course', 'p5'];
+  p5: 'ปพ.5 รายวิชา', editlog: 'แก้ผลหลังอนุมัติ', grades: 'ผลการเรียนรายชั้น', remedial: 'ติดตามแก้ 0 ร มส (ม.)', achieve: 'สรุปผลสัมฤทธิ์', growth: 'น้ำหนัก-ส่วนสูงรายภาค', hwform: 'ตารางบันทึกน้ำหนัก-ส่วนสูง', nutrition: 'ภาวะโภชนาการ', traitsum: 'คุณลักษณะ/กิจกรรม' };
+const COURSE_TABS = ['course', 'p5', 'editlog'];
 // ซ่อนนักเรียนที่ย้ายออกแล้วจากรายงานทุกฉบับ (ค่าเริ่มต้น = ซ่อน) จำไว้ในเครื่องนี้
 const HIDE_KEY = 'wl-report-hide-left';
 const hideLeft = () => { try { return localStorage.getItem(HIDE_KEY) !== '0'; } catch { return true; } };
@@ -30,7 +30,8 @@ export async function render(el, ctx) {
     const cur = months.find((m) => m.y === now.getFullYear() && m.m0 === now.getMonth()) || months.at(-1);
     pref.ym = `${cur.y}-${cur.m0}`;
   }
-  const courses = ctx.isAdmin ? ctx.courses : [...new Set([...ctx.myCourses,
+  // รายงานแก้ผลหลังอนุมัติ: วิชาการ/ผอ. เลือกได้ทุกวิชา (อ่านประวัติได้ทุกวิชาอยู่แล้ว)
+  const courses = ctx.isAdmin || (pref.tab === 'editlog' && (ctx.isAcademic || ctx.isDirector)) ? ctx.courses : [...new Set([...ctx.myCourses,
     ...ctx.courses.filter((k) => ctx.myClassrooms.some((c) => c.id === k.classroom_id))])];
   if (!courses.some((k) => k.id === pref.course)) pref.course = courses[0]?.id ?? null;
   if (!pref.round) pref.round = roundsOfTerm(ctx.term?.term || 1)[0];
@@ -61,7 +62,7 @@ export async function render(el, ctx) {
       <button class="btn btn-primary" id="print">พิมพ์ / บันทึก PDF</button>
       ${inFrame ? '<span class="print-note muted">หน้าทดลองนี้เปิดหน้าต่างพิมพ์ไม่ได้ เมื่อติดตั้งแอปจริงจะพิมพ์ได้ทันที</span>' : ''}
     </div></div>
-    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'homeroom', 'duty', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'hwform', 'nutrition', 'traitsum']]]
+    ${tabGroups([['ธุรการ', 'daily', ['month', 'term', 'course', 'list', 'homeroom', 'duty', 'meals']], ['ปพ.5', 'scores', ['p5', 'grades', 'achieve', 'remedial', 'editlog']], ['สุขภาพ / คุณลักษณะ', 'health', ['growth', 'hwform', 'nutrition', 'traitsum']]]
     .map(([label, ic, keys]) => ({ label, icon: ic, tabs: keys.map((k) => ({ key: k, label: esc(TABS[k]) })) })), pref.tab, 'tab', 'no-print')}
     ${lo ? listControls(rooms, lo) : ''}
     <div class="card print-area" style="background:var(--paper)"><div class="a4-scroll" id="paper"><p class="muted">กำลังจัดหน้า…</p></div></div>`;
@@ -91,6 +92,7 @@ export async function render(el, ctx) {
   else if (pref.tab === 'term') paper.innerHTML = await termReport(rc, room, months);
   else if (pref.tab === 'course') paper.innerHTML = pref.course ? await courseReport(rc, ctx.courseById[pref.course]) : '<div class="empty">ยังไม่มีรายวิชา</div>';
   else if (pref.tab === 'p5') paper.innerHTML = pref.course ? await p5Report(rc, ctx.courseById[pref.course]) : '<div class="empty">ยังไม่มีรายวิชา</div>';
+  else if (pref.tab === 'editlog') paper.innerHTML = pref.course ? await editReport(rc, ctx.courseById[pref.course]) : '<div class="empty">ยังไม่มีรายวิชา</div>';
   else if (pref.tab === 'grades') paper.innerHTML = await gradesReport(rc, room);
   else if (pref.tab === 'remedial') paper.innerHTML = await remedialReport(rc, room);
   else if (pref.tab === 'achieve') paper.innerHTML = await achieveReport(rc, room);
