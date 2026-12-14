@@ -7,10 +7,10 @@
 //  - บันทึกเพิ่มเติม ใส่รายชื่อคนที่ไม่เข้าร่วมให้อัตโนมัติ
 //  - เรื่อง/ผลที่ได้รับ/บันทึกเพิ่มเติม/น่าพอใจ พิมพ์บนหน้ากระดาษได้เลย จำไว้ในเครื่องนี้ (localStorage) ไม่ลงฐานข้อมูล
 // =====================================================================
-import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-61';
-import { getRoster, dropLeft, enrolledOn, termRange } from '../data.js?v=2569.11.1-61';
-import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-61';
-import { termText } from './report-common.js?v=2569.11.1-61';
+import { esc, iso, fromIso, fullName, THAI_MONTHS } from '../util.js?v=2569.11.1-62';
+import { getRoster, dropLeft, enrolledOn, termRange } from '../data.js?v=2569.11.1-62';
+import { loadSchoolDays, dayMapOf, isHoliday } from '../holidays.js?v=2569.11.1-62';
+import { termText } from './report-common.js?v=2569.11.1-62';
 
 const DAY_NAMES = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const NOT_JOIN = { sick: 'ป่วย', leave: 'ลา', absent: 'ขาด' };

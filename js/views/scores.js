@@ -1,12 +1,12 @@
-import { attachSheet } from '../sheet.js?v=2569.11.1-61';
-import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-61';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-61';
-import { courseRoster } from '../data.js?v=2569.11.1-61';
-import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-61';
-import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-61';
-import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-61';
-import { STATUS_LABEL, STATUS_CHIP, statusOf, isLocked } from '../course-status.js?v=2569.11.1-61';
-import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses, lockedIds, skippedText } from '../indicators.js?v=2569.11.1-61';
+import { attachSheet } from '../sheet.js?v=2569.11.1-62';
+import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-62';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-62';
+import { courseRoster } from '../data.js?v=2569.11.1-62';
+import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-62';
+import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-62';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-62';
+import { STATUS_LABEL, STATUS_CHIP, statusOf, isLocked } from '../course-status.js?v=2569.11.1-62';
+import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses, lockedIds, skippedText } from '../indicators.js?v=2569.11.1-62';
 
 const pref = { course: null, tab: 'scores', termId: null, level: '', subject: '' };
 const KIND = { score: 'คะแนนเก็บระหว่างภาค', final: 'สอบปลายภาค', indicator: 'ตัวชี้วัด (ผ/มผ)' };
@@ -107,7 +107,7 @@ export async function render(el, real) {
   const pane = $('#pane', el);
   const again = () => render(el, real);
   $('#xls', el).addEventListener('click', () => exportDialog(ctx, course));
-  if (stat.ok) statusBar($('#cstat', el), ctx, course, mine, stat.row, again);
+  if (stat.ok) statusBar($('#cstat', el), ctx, course, mine, stat.row, again, roster);
 
   if (pref.tab === 'items') return itemsTab(pane, ctx, course, data.items, canEdit, again, master, mine);
   if (pref.tab === 'history') return historyTab(pane, ctx, course, roster);
@@ -124,30 +124,40 @@ export async function render(el, real) {
 }
 
 // =====================================================================
-//  แถบสถานะผลการเรียนของวิชา + ปุ่มส่งผล / ถอนการส่ง (ครูผู้สอนและผู้ดูแลระบบ)
+//  แถบสถานะผลการเรียนของวิชา + ปุ่มส่งผล / ถอนการส่ง / ขอแก้ไข (ครูผู้สอนและผู้ดูแลระบบ)
 // =====================================================================
-async function statusBar(box, ctx, course, mine, row, again) {
+async function statusBar(box, ctx, course, mine, row, again, roster = []) {
   const st = statusOf(row);
   const who = (id) => ctx.profileById[id]?.full_name || 'ผู้ใช้ที่ถูกลบ';
   const when = (t) => { const d = new Date(t); return `${thaiDate(d, true)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   const note = st === 'submitted' ? `ส่งโดย ${who(row.submitted_by)} เมื่อ ${when(row.submitted_at)}`
     : st === 'checked' ? `วิชาการตรวจผ่านโดย ${who(row.checked_by)} เมื่อ ${when(row.checked_at)}`
     : st === 'approved' ? `อนุมัติโดย ${who(row.approved_by)}${row.on_behalf ? ' (แทน ผอ.)' : ''} เมื่อ ${when(row.approved_at)}`
+    : st === 'edit_requested' ? `ขอแก้ไขโดย ${who(row.last_by)} เมื่อ ${when(row.updated_at)}: ${row.last_reason ?? ''}`
     : '';
-  // กลับมาแก้ได้: บอกว่าถูกส่งกลับ หรือผู้ดูแลระบบปลดล็อกฉุกเฉิน (ดูจากประวัติขั้นตอนล่าสุด)
+  // กลับมาแก้ได้: บอกว่าถูกส่งกลับ ผู้ดูแลระบบปลดล็อกฉุกเฉิน หรือ ผอ. อนุญาตให้แก้ · อนุมัติแล้ว: คำขอแก้ไม่ได้รับอนุญาต
+  // (ดูจากประวัติขั้นตอนล่าสุด)
   let back = '';
+  const evs = row && ['draft', 'reopened', 'approved'].includes(st)
+    ? await ctx.db.select('pp_approval_events', { eq: { course_id: course.id }, order: ['id', 'desc'] }).catch(() => []) : [];
   if (['draft', 'reopened'].includes(st) && row?.last_reason) {
-    const evs = await ctx.db.select('pp_approval_events', { eq: { course_id: course.id }, order: ['id', 'desc'] }).catch(() => []);
     const ev = evs.find((e) => ['return', 'admin_unlock'].includes(e.action));
     back = ev?.action === 'admin_unlock' ? `ผู้ดูแลระบบ ${who(ev.actor)} ปลดล็อกฉุกเฉิน: ${ev.reason} · แก้แล้วส่งผลใหม่`
       : `ถูกส่งกลับโดย ${who(ev?.actor ?? row.last_by)}: ${row.last_reason}`;
+  } else if (st === 'reopened') {
+    const ev = evs.find((e) => e.action === 'allow_edit');
+    if (ev) back = `${who(ev.actor)} อนุญาตให้แก้ตามคำขอ${ev.on_behalf ? ' (แทน ผอ.)' : ''} · แก้แล้วส่งผลใหม่ ผ่านวิชาการและ ผอ. อีกครั้ง`;
+  } else if (st === 'approved' && evs[0]?.action === 'deny_edit') {
+    back = `คำขอแก้ไม่ได้รับอนุญาต (${who(evs[0].actor)}): ${evs[0].reason}`;
   }
   const lock = !isLocked(row) ? ''
     : `ล็อกอยู่ แก้คะแนน ช่องคะแนน สัดส่วน ร/มส และเช็กชื่อรายคาบของวิชานี้ไม่ได้${
-      st === 'submitted' ? (mine ? ' · ถ้าต้องแก้ ให้ถอนการส่งก่อน' : '') : st === 'checked' ? ' · ถ้าต้องแก้ ให้ ผอ. ส่งกลับ' : ''}`;
+      st === 'submitted' ? (mine ? ' · ถ้าต้องแก้ ให้ถอนการส่งก่อน' : '') : st === 'checked' ? ' · ถ้าต้องแก้ ให้ ผอ. ส่งกลับ'
+      : st === 'approved' ? (mine ? ' · ถ้าต้องแก้ ให้กด "ขอแก้ไข"' : '') : st === 'edit_requested' ? ' · รอ ผอ. พิจารณาคำขอแก้' : ''}`;
   const btn = [
     mine && ['draft', 'reopened'].includes(st) ? '<button class="btn btn-primary btn-sm" id="cs-submit">ส่งผล</button>' : '',
     mine && st === 'submitted' ? '<button class="btn btn-sm" id="cs-withdraw">ถอนการส่ง</button>' : '',
+    mine && st === 'approved' ? '<button class="btn btn-sm" id="cs-request">ขอแก้ไข</button>' : '',
     ctx.isAdmin && isLocked(row) ? '<button class="btn btn-sm btn-danger" id="cs-unlock">ปลดล็อกฉุกเฉิน</button>' : '',
   ].join('');
   box.innerHTML = `<div class="card row" style="justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
@@ -167,6 +177,20 @@ async function statusBar(box, ctx, course, mine, row, again) {
   $('#cs-withdraw', box)?.addEventListener('click', async () => {
     if (!await confirmBox(`ถอนการส่งผลวิชา ${ctx.courseLabel(course)} กลับมาเป็นกำลังกรอก?`, 'ถอนการส่ง')) return;
     act('pp_withdraw', 'ถอนการส่งแล้ว');
+  });
+  $('#cs-request', box)?.addEventListener('click', async () => {
+    const r = await modal(`ขอแก้ไขผลการเรียน: ${ctx.courseLabel(course)}`, `
+      <p class="small">ผอ. พิจารณาคำขอ ถ้าอนุญาต วิชานี้จะกลับไปเป็น "เปิดให้แก้" แก้แล้วต้องส่งผลใหม่ ผ่านวิชาการและ ผอ. อีกครั้ง
+        · ระหว่างรอ วิชายังล็อกอยู่</p>
+      <label class="field">เหตุผลที่ขอแก้ไข<textarea name="reason" rows="3" required></textarea></label>
+      ${roster.length ? `<p class="small" style="margin:10px 0 4px"><b>นักเรียนที่จะแก้</b> (ไม่เลือก = ทั้งวิชา)</p>
+        <div style="max-height:220px;overflow:auto">${roster.map((s) => `<label class="row small" style="gap:6px;align-items:center">
+          <input type="checkbox" name="stu_${esc(s.id)}"> ${s.number ?? ''} ${esc(fullName(s))}</label>`).join('')}</div>` : ''}`, { okText: 'ส่งคำขอ' });
+    if (!r) return;
+    const reason = String(r.reason || '').trim();
+    if (!reason) { toast('ต้องเขียนเหตุผลที่ขอแก้ไข', 'err'); return; }
+    const students = Object.keys(r).filter((k) => k.startsWith('stu_')).map((k) => k.slice(4));
+    act('pp_request_edit', 'ส่งคำขอแก้ไขแล้ว', { p_reason: reason, p_students: students.length ? students : null });
   });
   $('#cs-unlock', box)?.addEventListener('click', async () => {
     const r = await modal(`ปลดล็อกฉุกเฉิน: ${ctx.courseLabel(course)}`, `
