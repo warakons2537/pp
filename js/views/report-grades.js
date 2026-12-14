@@ -1,8 +1,10 @@
 // รายงาน ปพ.5: ผลสัมฤทธิ์รายวิชา · ผลการเรียนรายชั้น (GPA/อันดับ) · สรุปผลสัมฤทธิ์
-import { esc, fullName, levelName } from '../util.js?v=2569.11.1-62';
-import { courseRoster, termRoster } from '../data.js?v=2569.11.1-62';
-import { loadCourse, computeCourse, fmtGrade, gpa, rank, distribution, weightOf, GRADE_LABELS } from '../grading.js?v=2569.11.1-62';
-import { head, signs, termText } from './report-common.js?v=2569.11.1-62';
+import { esc, fullName, levelName, thaiDate } from '../util.js?v=2569.11.1-63';
+import { courseRoster, termRoster } from '../data.js?v=2569.11.1-63';
+import { loadCourse, computeCourse, fmtGrade, gpa, rank, distribution, weightOf, GRADE_LABELS } from '../grading.js?v=2569.11.1-63';
+import { head, signs, termText } from './report-common.js?v=2569.11.1-63';
+import { editRounds } from '../approval-print.js?v=2569.11.1-63';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-63';
 
 const rounding = (ctx) => ctx.settings.score_rounding || 'floor';
 const unit = (s) => (s?.credits ? `${Number(s.credits)} หน่วยกิต` : s?.hours_per_year ? `${s.hours_per_year} ชั่วโมง/ปี` : '');
@@ -102,5 +104,43 @@ export async function achieveReport(ctx, room) {
         <td><b>${sumN ? (100 * good(sumD) / sumN).toFixed(1) : '-'}</b></td></tr>
       <tr><td></td><td class="l">ร้อยละ</td><td></td>${GRADE_LABELS.map((g) => `<td>${sumN ? (100 * sumD[g] / sumN).toFixed(1) : '-'}</td>`).join('')}<td>100</td><td></td></tr></tbody></table>
     ${signs(ctx, room, [academic(ctx), director(ctx)])}
+  </div>`;
+}
+
+// ---------- รายงานการแก้ไขผลการเรียนหลังอนุมัติ (รายวิชา) ----------
+// แบ่งเป็นครั้งตามคำขอแก้ (หรือการปลดล็อกฉุกเฉิน) · ข้อมูลจากประวัติขั้นตอนและประวัติการแก้คะแนน ซึ่งแก้หรือลบไม่ได้
+export async function editReport(ctx, course) {
+  let events; let changes;
+  try {
+    [events, changes] = await Promise.all([ctx.db.select('pp_approval_events', { eq: { course_id: course.id } }), ctx.db.select('pp_change_log', { eq: { course_id: course.id } })]);
+  } catch { return '<div class="empty">ยังเปิดรายงานนี้ไม่ได้ (ผู้ดูแลระบบต้องรัน supabase/pp_change_log.sql และ pp_course_status.sql ก่อน)</div>'; }
+  const rounds = editRounds(events, changes);
+  if (!rounds) return '<div class="empty">วิชานี้ยังไม่ได้รับอนุมัติ จึงยังไม่มีการแก้ไขหลังอนุมัติ</div>';
+  const roster = await courseRoster(ctx, course).catch(() => []);
+  const stu = Object.fromEntries(roster.map((s) => [s.id, s]));
+  const who = (id) => (id ? ctx.profileById?.[id]?.full_name || 'ผู้ใช้ที่ถูกลบ' : 'ระบบ');
+  const when = (t) => { const d = new Date(t); return `${thaiDate(d, true)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const name = (r) => (!r.student_id ? 'ทั้งวิชา' : stu[r.student_id] ? `${stu[r.student_id].number ?? ''} ${fullName(stu[r.student_id])}` : 'นักเรียนที่ออกจากห้อง');
+  const what = (r) => [r.item_title, FIELD_LABEL[r.field] ?? r.field].filter(Boolean).join(' · ');
+  const roundHead = (r, n) => {
+    const q = r.request;
+    const parts = [!q ? 'แก้โดยไม่มีคำขอ'
+      : q.action === 'admin_unlock' ? `ปลดล็อกฉุกเฉินโดย ${who(q.actor)} ${when(q.at)} · เหตุผล: ${q.reason || '-'}`
+      : `ขอแก้โดย ${who(q.actor)} ${when(q.at)} · เหตุผล: ${q.reason || '-'}${q.students?.length ? ` · นักเรียน ${q.students.length} คน` : ' · ทั้งวิชา'}`];
+    if (r.allow) parts.push(`อนุญาตโดย ${who(r.allow.actor)}${r.allow.on_behalf ? ' (แทน ผอ.)' : ''} ${when(r.allow.at)}`);
+    parts.push(r.reapprove ? `อนุมัติใหม่ ${when(r.reapprove.at)}` : 'ยังไม่อนุมัติใหม่');
+    return `<tr><td colspan="6" class="l" style="background:#eee;white-space:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact"><b>ครั้งที่ ${n}</b> ${esc(parts.join(' · '))}</td></tr>`;
+  };
+  const room = course.classroom;
+  const total = rounds.reduce((t, r) => t + r.rows.length, 0);
+  return `<div class="a4">
+    ${head(ctx, 'รายงานการแก้ไขผลการเรียนหลังอนุมัติ', `รายวิชา ${course.subject?.code} ${course.subject?.name} · ชั้น${levelName(room.level)}/${room.room} · ${termText(ctx)}`)}
+    ${rounds.length ? `<table style="font-size:12.5px"><thead><tr><th>ที่</th><th class="l">นักเรียน</th><th class="l">รายการที่แก้</th><th>ค่าเดิม</th><th>ค่าใหม่</th><th>ผู้แก้ / วันที่</th></tr></thead>
+      <tbody>${rounds.map((r, j) => roundHead(r, j + 1) + (r.rows.length ? r.rows.map((c, i) => `<tr><td>${i + 1}</td><td class="l">${esc(name(c))}</td><td class="l">${esc(what(c))}</td>
+        <td>${esc(showValue(c.field, c.old_value))}</td><td><b>${esc(showValue(c.field, c.new_value))}</b></td><td style="font-size:11.5px">${esc(who(c.actor))}<br>${esc(when(c.at))}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="muted">ยังไม่มีการแก้ในครั้งนี้</td></tr>')).join('')}</tbody></table>
+    <div class="legend">แก้ไขหลังอนุมัติ ${rounds.length} ครั้ง รวม ${total} รายการ · ข้อมูลจากประวัติที่ระบบบันทึกเอง แก้หรือลบไม่ได้</div>`
+    : '<p style="text-align:center;margin:24px 0">ไม่มีการแก้ไขผลการเรียนหลังอนุมัติ</p>'}
+    ${signs(ctx, null, [...(course.teachers.length ? course.teachers : [{ full_name: '' }]).map((t) => ({ name: t.full_name, role: 'ครูผู้สอน' })), academic(ctx), director(ctx)])}
   </div>`;
 }

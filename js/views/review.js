@@ -1,11 +1,11 @@
 // ตรวจผลการเรียน (วิชาการ) และ อนุมัติผลการเรียน (ผอ.)
 //   รายวิชาของภาคเรียนปัจจุบัน แยกตามห้อง · สถานะ · จำนวน * 0 ร มส · กดดูคะแนน (อ่านอย่างเดียว)
 //   เลือกหลายวิชาแล้วผ่าน/ส่งกลับ/อนุมัติพร้อมกัน · ฐานข้อมูลตรวจสิทธิ์และสถานะซ้ำทุกครั้ง
-import { esc, $, toast, modal, confirmBox, roomName, fullName } from '../util.js?v=2569.11.1-62';
-import { courseRoster } from '../data.js?v=2569.11.1-62';
-import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-62';
-import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-62';
-import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-62';
+import { esc, $, toast, modal, confirmBox, roomName, fullName } from '../util.js?v=2569.11.1-63';
+import { courseRoster } from '../data.js?v=2569.11.1-63';
+import { loadCourse, computeCourse } from '../grading.js?v=2569.11.1-63';
+import { STATUS_LABEL, STATUS_CHIP, statusOf } from '../course-status.js?v=2569.11.1-63';
+import { summarize, snapshotOf, isWaiting, ACTIONS, splitByAction } from '../review-core.js?v=2569.11.1-63';
 
 const pref = { academic: 'wait', director: 'wait' };
 const TITLE = { academic: 'ตรวจผลการเรียน', director: 'อนุมัติผลการเรียน' };

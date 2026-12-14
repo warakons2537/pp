@@ -1,15 +1,16 @@
 // พิมพ์เอกสาร ปพ.: ปพ.6 รายบุคคล · ปก ปพ.5 รายชั้น · ปก ปพ.5 รายวิชา · ใบรับรองผลการศึกษา
-import { esc, $, options, roomName, fullName, levelName, thaiDate, todayIso, toast } from '../util.js?v=2569.11.1-62';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-62';
-import { loadRoomYear, personName } from '../yeardata.js?v=2569.11.1-62';
-import { roundsOfTerm, roundLabel } from '../data.js?v=2569.11.1-62';
-import { fmtGrade, distribution, GRADE_LABELS, weightOf } from '../grading.js?v=2569.11.1-62';
-import { icon } from '../icons.js?v=2569.11.1-62';
-import { TRAIT_KINDS, ACTIVITIES, ageText } from '../assess.js?v=2569.11.1-62';
-import { bookView } from './pp-book-view.js?v=2569.11.1-62';
-import { listView, studentView, missingOf, termsOf } from './pp6-hub.js?v=2569.11.1-62';
-import { pp6FormsView } from './pp6-forms-view.js?v=2569.11.1-62';
-import { pp5FormsView } from './pp5-forms-view.js?v=2569.11.1-62';
+import { esc, $, options, roomName, fullName, levelName, thaiDate, todayIso, toast } from '../util.js?v=2569.11.1-63';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
+import { loadRoomYear, personName } from '../yeardata.js?v=2569.11.1-63';
+import { roundsOfTerm, roundLabel } from '../data.js?v=2569.11.1-63';
+import { fmtGrade, distribution, GRADE_LABELS, weightOf } from '../grading.js?v=2569.11.1-63';
+import { icon } from '../icons.js?v=2569.11.1-63';
+import { TRAIT_KINDS, ACTIVITIES, ageText } from '../assess.js?v=2569.11.1-63';
+import { bookView } from './pp-book-view.js?v=2569.11.1-63';
+import { listView, studentView, missingOf, termsOf } from './pp6-hub.js?v=2569.11.1-63';
+import { pp6FormsView } from './pp6-forms-view.js?v=2569.11.1-63';
+import { pp5FormsView } from './pp5-forms-view.js?v=2569.11.1-63';
+import { fillApprovalNote } from './approval-note.js?v=2569.11.1-63';
 
 const DOCS = { pp5: 'ปพ.5 ครบชุด (แบบพิมพ์ในระบบ)', book: 'เล่ม ปพ. (เหมือนไฟล์ต้นฉบับ)', pp6: 'ปพ.6 รายบุคคล', coverClass: 'ปก ปพ.5 รายชั้น', coverCourse: 'ปก ปพ.5 รายวิชา', cert: 'ใบรับรองผลการศึกษา' };
 const pref = { doc: 'book', room: null, only: null, from: 1, to: 99, scope: 'term', page2: true, course: null, pp6View: 'list', stu: null,
@@ -57,6 +58,7 @@ export async function render(el, ctx) {
       ${inFrame && pref.doc !== 'book' ? '<span class="print-note muted">หน้าทดลองนี้เปิดหน้าต่างพิมพ์ไม่ได้ เมื่อติดตั้งแอปจริงจะพิมพ์ได้ทันที</span>' : ''}
     </div></div>
     ${tabsHtml(ctx)}
+    <div id="appr-note" class="no-print" style="margin:0 0 10px"></div>
     ${pref.doc === 'cert' ? `<div class="card no-print"><div class="row">
       <label class="field">ออกให้ ณ วันที่<input type="date" id="c-date" value="${pref.certDate}"></label>
       <label class="field">เลขที่ใบรับรองเริ่มต้น<input type="text" id="c-no" value="${esc(pref.certNo)}" placeholder="เช่น 1/2569" style="width:130px"></label>
@@ -66,6 +68,7 @@ export async function render(el, ctx) {
     <div class="card print-area" style="background:var(--paper)"><div class="a4-scroll" id="paper"><p class="muted">กำลังรวบรวมข้อมูลทั้งปี…</p></div></div>`;
 
   const again = () => render(el, ctx);
+  fillApprovalNote($('#appr-note', el), ctx, room, ctx.term);
   wireTabs(el, again);
   $('#pp6-back', el)?.addEventListener('click', () => { pref.pp6View = 'list'; again(); });
   $('#room', el)?.addEventListener('change', (e) => { pref.room = e.target.value; pref.from = 1; pref.to = 99; pref.only = null; pref.pp6View = 'list'; again(); });
@@ -136,7 +139,9 @@ async function hub(el, ctx, rooms, room) {
         <option value="year" ${pref.scope === 'year' ? 'selected' : ''}>ทั้งปีการศึกษา ${room.academic_year}</option></select></label>
     </div></div>
     ${tabsHtml(ctx)}
+    <div id="appr-note" class="no-print" style="margin:0 0 10px"></div>
     <div id="hub" style="display:flex;flex-direction:column;gap:16px"><p class="muted">กำลังรวบรวมข้อมูลทั้งปี…</p></div>`;
+  fillApprovalNote($('#appr-note', el), ctx, room, ctx.term);
   wireTabs(el, again);
   $('#room', el).addEventListener('change', (e) => { pref.room = e.target.value; pref.pp6View = 'list'; pref.stu = null; again(); });
   $('#scope', el).addEventListener('change', (e) => { pref.scope = e.target.value; again(); });

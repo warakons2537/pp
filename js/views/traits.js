@@ -1,12 +1,12 @@
-import { esc, $, toast, modal, options, roomName, fullName } from '../util.js?v=2569.11.1-62';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-62';
-import { termRoster } from '../data.js?v=2569.11.1-62';
-import { attachSheet } from '../sheet.js?v=2569.11.1-62';
-import { attachGrid } from '../grid.js?v=2569.11.1-62';
-import { TRAIT_KINDS, ACTIVITIES, modeSummary } from '../assess.js?v=2569.11.1-62';
-import { detailPane } from './assess-detail.js?v=2569.11.1-62';
-import { FORMS } from '../assess-forms.js?v=2569.11.1-62';
-import { assessImportFlow } from './assess-import-view.js?v=2569.11.1-62';
+import { esc, $, toast, modal, options, roomName, fullName } from '../util.js?v=2569.11.1-63';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
+import { termRoster } from '../data.js?v=2569.11.1-63';
+import { attachSheet } from '../sheet.js?v=2569.11.1-63';
+import { attachGrid } from '../grid.js?v=2569.11.1-63';
+import { TRAIT_KINDS, ACTIVITIES, modeSummary } from '../assess.js?v=2569.11.1-63';
+import { detailPane } from './assess-detail.js?v=2569.11.1-63';
+import { FORMS } from '../assess-forms.js?v=2569.11.1-63';
+import { assessImportFlow } from './assess-import-view.js?v=2569.11.1-63';
 
 const pref = { room: null, tab: 'trait8' };
 const TABS = { ...Object.fromEntries(Object.entries(TRAIT_KINDS).map(([k, v]) => [k, v.short])),

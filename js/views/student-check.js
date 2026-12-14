@@ -1,10 +1,10 @@
 // หน้านักเรียนตรวจสอบผลการเรียนของตัวเอง (ไม่ต้องมีบัญชี) แยกเป็น 2 แท็บ: ผลการเรียน · 0 ร มส
 //  - 0 ร มส: กรอกช่องใดช่องหนึ่งก็ได้ (ชื่อ / นามสกุล / เลขประจำตัว)
-//  - ผลการเรียน: กรอกอย่างน้อย 2 ช่อง (เข้มกว่า เพราะเป็นผลทั้งหมด) และต้องเป็นภาคเรียนที่ผู้ดูแลระบบเปิดให้ดู
+//  - ผลการเรียน: กรอกอย่างน้อย 2 ช่อง (เข้มกว่า เพราะเป็นผลทั้งหมด) ต้องเป็นภาคเรียนที่ผู้ดูแลระบบเปิดให้ดู และเฉพาะวิชาที่ ผอ. อนุมัติแล้ว
 //  - ที่กรอกตรงกับนักเรียนหลายคน = ไม่แสดงข้อมูลใคร ให้กรอกช่องอื่นเพิ่ม
-import { esc, $, toast } from '../util.js?v=2569.11.1-62';
-import { CAUSES, PLANS, STATUS } from '../remedial.js?v=2569.11.1-62';
-import { computeStudent, fmtGrade, gpa, weightOf } from '../grading.js?v=2569.11.1-62';
+import { esc, $, toast } from '../util.js?v=2569.11.1-63';
+import { CAUSES, PLANS, STATUS } from '../remedial.js?v=2569.11.1-63';
+import { computeStudent, fmtGrade, gpa, weightOf } from '../grading.js?v=2569.11.1-63';
 
 const FIELDS = ['first', 'last', 'code'];
 const filled = (f) => FIELDS.filter((k) => String(f[k] || '').trim()).length;
@@ -89,7 +89,7 @@ const gradeChip = (g, res) => {
 };
 
 export function gradesHtml(rows) {
-  if (!rows.length) return '<div class="empty">ไม่พบผลการเรียน — ที่กรอกไม่ตรงกับทะเบียน หรือโรงเรียนยังไม่เปิดให้ดูผลการเรียนของภาคเรียนนี้ กรุณาสอบถามครูประจำชั้น</div>';
+  if (!rows.length) return '<div class="empty">ไม่พบผลการเรียน — ที่กรอกไม่ตรงกับทะเบียน หรือโรงเรียนยังไม่เปิดให้ดูผลการเรียนของภาคเรียนนี้ หรือผลการเรียนยังไม่ได้รับอนุมัติ กรุณาสอบถามครูประจำชั้น</div>';
   const groups = new Map();
   for (const r of rows) {
     const k = `${r.academic_year}/${r.term}/${r.level}`;

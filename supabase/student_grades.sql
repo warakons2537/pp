@@ -3,6 +3,8 @@
 --  2) ต้องกรอกอย่างน้อย 2 ช่อง (ชื่อ / นามสกุล / เลขประจำตัว) และทุกช่องที่กรอกต้องตรงทะเบียน
 --     (เข้มกว่าแท็บ 0 ร มส เพราะเป็นผลการเรียนทั้งหมด) · ตรงหลายคน = ไม่คืนข้อมูลใคร บอกแค่จำนวนคน (matches > 1)
 --  3) ฟังก์ชันคืนคะแนนดิบของนักเรียนคนนั้น แล้วหน้าเว็บคำนวณเกรดด้วยสูตรเดียวกับ ปพ.5 (js/grading.js) จึงตรงกันเสมอ
+--  4) แสดงเฉพาะวิชาที่ ผอ. อนุมัติแล้ว (รวมวิชาที่กำลังขอแก้ เพราะเกรดยังเป็นของที่อนุมัติ) · วิชาที่ยังไม่อนุมัติ
+--     หรือเปิดให้แก้อยู่จะไม่แสดง (ขั้นที่ 7 ของการล็อกผลการเรียน · ต้องรัน pp_course_status.sql ก่อน)
 -- รันซ้ำได้ ไม่แตะตารางอื่นนอกจากเพิ่มคอลัมน์ใน terms
 alter table public.terms add column if not exists grades_released boolean not null default false;
 comment on column public.terms.grades_released is 'true = นักเรียนตรวจสอบผลการเรียนของภาคเรียนนี้ได้ที่หน้านักเรียนตรวจสอบผลการเรียน';
@@ -45,6 +47,7 @@ begin
     from public.enrollments e
     join public.courses k on k.classroom_id = e.classroom_id
     join public.terms t on t.id = k.term_id and t.grades_released
+    join public.pp_course_status cs on cs.course_id = k.id and cs.status in ('approved', 'edit_requested')
     join public.subjects s on s.id = k.subject_id
     join public.classrooms cl on cl.id = k.classroom_id
     left join public.course_results cr on cr.course_id = k.id and cr.student_id = sid

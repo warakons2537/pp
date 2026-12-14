@@ -10,14 +10,15 @@
 //  ขวา = สรุป · ตั้งค่าชุดเดียว [ทั้งชุด | แผ่นนี้] (หน้ากระดาษ · ตัวอักษร · พิมพ์ · ขั้นสูง) · พิมพ์
 //  ปุ่ม "แก้บนหน้ากระดาษ" (กลาง) = ลากขอบ/คอลัมน์/แถว/ย้าย/เลือกเซลล์ของแผ่นที่ดูอยู่ · จัดรูปแบบเซลล์ขึ้นในแผงขวา
 // =====================================================================
-import { esc, $, $$, toast, roomName, modal } from '../util.js?v=2569.11.1-62';
-import { buildBookData, bookChecks } from '../pp-book.js?v=2569.11.1-62';
-import { Forms, classModel, loadFormsBytes, pp5Set, pp5Layout, pp5Overlays, ATT_MONTHS, indicatorContinuations, continuationModel, IND_PER_SHEET } from '../pp-forms.js?v=2569.11.1-62';
-import { Renderer } from '../xl-render.js?v=2569.11.1-62';
-import { useThaiFont, setThaiFont, fontSelectHtml } from '../thai-fonts.js?v=2569.11.1-62';
-import { ensureCss, printWithStatus } from './pp-book-view.js?v=2569.11.1-62';
-import { adjustDialog, pickSheetsDialog, AUTO_ADJ, MARGIN_PRESETS, SET_LIMITS, BASE_PT, mergeAdj, withPageNo } from '../page-adjust.js?v=2569.11.1-62';
-import { mountPageEditor } from '../page-editor.js?v=2569.11.1-62';
+import { esc, $, $$, toast, roomName, modal } from '../util.js?v=2569.11.1-63';
+import { buildBookData, bookChecks } from '../pp-book.js?v=2569.11.1-63';
+import { Forms, classModel, loadFormsBytes, pp5Set, pp5Layout, pp5Overlays, ATT_MONTHS, indicatorContinuations, continuationModel, IND_PER_SHEET } from '../pp-forms.js?v=2569.11.1-63';
+import { Renderer } from '../xl-render.js?v=2569.11.1-63';
+import { useThaiFont, setThaiFont, fontSelectHtml } from '../thai-fonts.js?v=2569.11.1-63';
+import { ensureCss, printWithStatus } from './pp-book-view.js?v=2569.11.1-63';
+import { adjustDialog, pickSheetsDialog, AUTO_ADJ, MARGIN_PRESETS, SET_LIMITS, BASE_PT, mergeAdj, withPageNo } from '../page-adjust.js?v=2569.11.1-63';
+import { mountPageEditor } from '../page-editor.js?v=2569.11.1-63';
+import { fillApprovalNote } from './approval-note.js?v=2569.11.1-63';
 
 // ค่าปรับหน้าที่ผู้ใช้ตั้งไว้ (จำในเบราว์เซอร์ ใช้กับทุกห้อง/ภาคเรียน) · ชื่อแผ่น → { mt, mb, ml, mr, font, row, col, scale, hCenter }
 const ADJ_KEY = 'pp5-page-adjust';
@@ -160,6 +161,7 @@ export async function pp5FormsView(host, ctx, room0, nav = null) {
           <label class="field">ภาคเรียน<select id="p5-term">${yTerms.map((t) => `<option value="${esc(t.id)}" ${t.id === sel.termId ? 'selected' : ''}>ภาคเรียนที่ ${t.term}${t.id === ctx.term.id ? ' (ปัจจุบัน)' : ''}</option>`).join('')}</select></label>
           <label class="field">ห้อง<select id="p5-room" ${rooms.length ? '' : 'disabled'}>${rooms.length ? rooms.map((r) => `<option value="${esc(r.id)}" ${r.id === sel.roomId ? 'selected' : ''}>ห้อง ${esc(roomName(r))}</option>`).join('') : '<option>— ไม่มีห้อง —</option>'}</select></label>
           ${isCurrent ? '' : '<span class="chip chip-info" title="ข้อมูลย้อนหลังอ่านจากฐานข้อมูลตามภาคเรียนที่เลือก">ดูภาคเรียนย้อนหลัง/ล่วงหน้า</span>'}
+          <div id="p5-appr"></div>
         </section>
         <section id="p5-sheets-sec"></section>
       </div>
@@ -183,6 +185,7 @@ export async function pp5FormsView(host, ctx, room0, nav = null) {
   $('#p5-term', host).addEventListener('change', (e) => { sel.termId = e.target.value; again(); });
   $('#p5-room', host).addEventListener('change', (e) => { sel.roomId = e.target.value; again(); });
   const center = $('#p5-center', host); const right = $('#p5-right', host); const check = $('#p5-check', host); const sheetsSec = $('#p5-sheets-sec', host);
+  fillApprovalNote($('#p5-appr', host), ctx, room, termObj);
   if (!room) { center.innerHTML = `<div class="empty">ไม่มีห้องเรียนของปีการศึกษา ${sel.year} ${ctx.isAdmin ? '' : '(ที่คุณเป็นครูประจำชั้น) '}</div>`; return; }
   const term = termObj.term;
   let sheets = []; const groups = []; let data; let F; let m;
