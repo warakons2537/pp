@@ -1,19 +1,19 @@
-import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-63';
-import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-63';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
-import { ROUNDING } from '../grading.js?v=2569.11.1-63';
-import { excelRefToRows } from '../assess.js?v=2569.11.1-63';
-import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-63';
-import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-63';
-import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-63';
-import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-63';
-import { skippedText } from '../indicators.js?v=2569.11.1-63';
-import { clearGrowthRef } from '../data.js?v=2569.11.1-63';
-import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-63';
-import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-63';
-import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-63';
-import { adminSetPassword } from '../password.js?v=2569.11.1-63';
-import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-63';
+import { esc, $, modal, toast, options, roomName, LEVELS, confirmBox, thaiDate } from '../util.js?v=2569.11.1-64';
+import { GRANTABLE, MENU_GROUPS, plain } from '../menus.js?v=2569.11.1-64';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-64';
+import { ROUNDING } from '../grading.js?v=2569.11.1-64';
+import { excelRefToRows } from '../assess.js?v=2569.11.1-64';
+import { ITEMS, notifyConfig, badge } from '../notify.js?v=2569.11.1-64';
+import { subjectImportFlow } from './subject-import-view.js?v=2569.11.1-64';
+import { teacherImportFlow } from './teacher-import-view.js?v=2569.11.1-64';
+import { indicatorImportFlow } from './indicator-import-view.js?v=2569.11.1-64';
+import { skippedText } from '../indicators.js?v=2569.11.1-64';
+import { clearGrowthRef } from '../data.js?v=2569.11.1-64';
+import { KINDS, KIND_SHORT, loadSchoolDays, expandRange, fixedHolidayRows } from '../holidays.js?v=2569.11.1-64';
+import { teacherKey, displayName } from '../teacher-import.js?v=2569.11.1-64';
+import { applyCourseOrder, inheritedOrder } from '../course-order.js?v=2569.11.1-64';
+import { adminSetPassword } from '../password.js?v=2569.11.1-64';
+import { editName, needsThaiName } from '../profile-name.js?v=2569.11.1-64';
 
 let tab = 'school';
 const PP_ROLES = [['academic', 'วิชาการ'], ['director', 'ผอ.']];
@@ -473,7 +473,7 @@ async function growth(pane, ctx, run) {
   $('#g-tpl', pane).href = URL.createObjectURL(new Blob(['\ufeff' + tpl], { type: 'text/csv' }));
   const upsertRows = async (rows) => { for (let i = 0; i < rows.length; i += 500) await ctx.db.upsert('growth_reference', rows.slice(i, i + 500), 'ref_set,sex,basis,key,measure'); clearGrowthRef(); };
   $('#load-excel', pane).addEventListener('click', () => run(async () => {
-    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-63');
+    const { EXCEL_AGE, EXCEL_HT } = await import('../data/growth-excel.js?v=2569.11.1-64');
     await upsertRows(excelRefToRows(EXCEL_AGE, EXCEL_HT));
   }, 'โหลดตารางจาก Excel เดิมแล้ว'));
   pane.querySelectorAll('[data-use]').forEach((b) => b.addEventListener('click', () =>

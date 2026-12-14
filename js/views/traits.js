@@ -1,24 +1,31 @@
-import { esc, $, toast, modal, options, roomName, fullName } from '../util.js?v=2569.11.1-63';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
-import { termRoster } from '../data.js?v=2569.11.1-63';
-import { attachSheet } from '../sheet.js?v=2569.11.1-63';
-import { attachGrid } from '../grid.js?v=2569.11.1-63';
-import { TRAIT_KINDS, ACTIVITIES, modeSummary } from '../assess.js?v=2569.11.1-63';
-import { detailPane } from './assess-detail.js?v=2569.11.1-63';
-import { FORMS } from '../assess-forms.js?v=2569.11.1-63';
-import { assessImportFlow } from './assess-import-view.js?v=2569.11.1-63';
+import { esc, $, toast, modal, options, roomName, fullName, confirmBox, thaiDate } from '../util.js?v=2569.11.1-64';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-64';
+import { termRoster } from '../data.js?v=2569.11.1-64';
+import { attachSheet } from '../sheet.js?v=2569.11.1-64';
+import { attachGrid } from '../grid.js?v=2569.11.1-64';
+import { TRAIT_KINDS, ACTIVITIES, modeSummary } from '../assess.js?v=2569.11.1-64';
+import { detailPane } from './assess-detail.js?v=2569.11.1-64';
+import { FORMS } from '../assess-forms.js?v=2569.11.1-64';
+import { assessImportFlow } from './assess-import-view.js?v=2569.11.1-64';
+import { STATUS_LABEL, STATUS_CHIP, statusOf, roomItemLabel, roomShowValue } from '../room-status.js?v=2569.11.1-64';
 
 const pref = { room: null, tab: 'trait8' };
 const TABS = { ...Object.fromEntries(Object.entries(TRAIT_KINDS).map(([k, v]) => [k, v.short])),
-  ...Object.fromEntries(Object.entries(FORMS).map(([k, v]) => [`d_${k}`, v.short])), activities: 'กิจกรรมพัฒนาผู้เรียน', comments: 'ความเห็นครูประจำชั้น' };
+  ...Object.fromEntries(Object.entries(FORMS).map(([k, v]) => [`d_${k}`, v.short])), activities: 'กิจกรรมพัฒนาผู้เรียน', comments: 'ความเห็นครูประจำชั้น', history: 'ประวัติ' };
 
 export async function render(el, ctx) {
+  if (ctx.params?.room) { pref.room = ctx.params.room; if (ctx.params.tab) pref.tab = ctx.params.tab; ctx.params = {}; }
   const rooms = ctx.isAdmin ? ctx.classrooms : [...ctx.myClassrooms, ...ctx.classrooms.filter((c) => !ctx.myClassrooms.includes(c))];
   if (!rooms.length || !ctx.term) { el.innerHTML = '<h1>คุณลักษณะ/กิจกรรม</h1><div class="empty">ยังไม่มีห้องเรียนหรือภาคเรียน</div>'; return; }
   if (!rooms.some((r) => r.id === pref.room)) pref.room = (ctx.myClassrooms[0] || rooms[0]).id;
   const room = ctx.classroomById[pref.room];
   const canEdit = ctx.isAdmin || ctx.classroomTeacherRows.some((x) => x.classroom_id === room.id && x.teacher_id === ctx.me.id);
   const roster = await termRoster(ctx, room);
+  // สถานะผลประจำชั้นของห้องในภาคนี้ · ยังไม่ได้รัน pp_room_status.sql = ไม่มีแถบสถานะและแท็บประวัติ
+  const stat = await ctx.db.select('pp_room_status', { eq: { classroom_id: room.id, term_id: ctx.term.id } }).then((r) => ({ ok: true, row: r[0] }), () => ({ ok: false }));
+  // แท็บประวัติ: ครูประจำชั้นห้องนี้ ผู้ดูแลระบบ วิชาการ และ ผอ.
+  const canHistory = stat.ok && (canEdit || ctx.isAcademic || ctx.isDirector);
+  if (pref.tab === 'history' && !canHistory) pref.tab = 'trait8';
 
   el.innerHTML = `
     <div class="page-head">
@@ -26,7 +33,8 @@ export async function render(el, ctx) {
       <div class="row"><label class="field">ห้อง<select id="room">${options(rooms, room.id, (r) => `ห้อง ${roomName(r)}`)}</select></label>
         ${canEdit ? '<label class="btn" title="เลือกได้หลายไฟล์ (.xlsx) : คุณลักษณะอันพึงประสงค์ · สมรรถนะ · อ่านคิดวิเคราะห์เขียน">นำเข้าจากไฟล์<input type="file" id="imp-assess" accept=".xlsx,.xls,.xlsb" multiple hidden></label>' : ''}</div>
     </div>
-    ${tabGroups([['ผลการประเมิน', 'traits', Object.keys(TRAIT_KINDS)], ['แบบประเมินละเอียด', 'reports', Object.keys(FORMS).map((k) => `d_${k}`)], ['กิจกรรมและความเห็น', 'students', ['activities', 'comments']]]
+    <div id="rstat"></div>
+    ${tabGroups([['ผลการประเมิน', 'traits', Object.keys(TRAIT_KINDS)], ['แบบประเมินละเอียด', 'reports', Object.keys(FORMS).map((k) => `d_${k}`)], ['กิจกรรมและความเห็น', 'students', ['activities', 'comments', ...(canHistory ? ['history'] : [])]]]
     .map(([label, ic, keys]) => ({ label, icon: ic, tabs: keys.map((k) => ({ key: k, label: esc(TABS[k]) })) })), pref.tab)}
     <div id="pane"></div>`;
   el.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { pref.tab = b.dataset.tab; render(el, ctx); }));
@@ -42,13 +50,80 @@ export async function render(el, ctx) {
     toast(`นำเข้าแล้ว ${res.files} ไฟล์ · ${res.students} คน · ${res.cells} ช่อง`);
     render(el, ctx);
   });
+  if (stat.ok) statusBar($('#rstat', el), ctx, room, canEdit, stat.row, () => render(el, ctx));
   const pane = $('#pane', el);
+  if (pref.tab === 'history') return historyTab(pane, ctx, room, roster);
   if (!roster.length) { pane.innerHTML = '<div class="empty">ห้องนี้ยังไม่มีนักเรียน</div>'; return; }
   const ids = roster.map((s) => s.id);
   if (pref.tab.startsWith('d_')) return detailPane(pane, ctx, room, roster, ids, canEdit, pref.tab.slice(2));
   if (pref.tab === 'activities') return activities(pane, ctx, roster, ids, canEdit);
   if (pref.tab === 'comments') return comments(pane, ctx, roster, ids, canEdit);
   return traitGrid(pane, ctx, roster, ids, canEdit, pref.tab);
+}
+
+// ---------------------------------------------------------------------
+//  แถบสถานะผลประจำชั้นของห้อง + ปุ่มส่งผล / ถอนการส่ง (ครูประจำชั้นและผู้ดูแลระบบ)
+// ---------------------------------------------------------------------
+const when = (t) => { const d = new Date(t); return `${thaiDate(d, true)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+async function statusBar(box, ctx, room, mine, row, again) {
+  const st = statusOf(row);
+  const who = (id) => ctx.profileById[id]?.full_name || 'ผู้ใช้ที่ถูกลบ';
+  const note = st === 'submitted' ? `ส่งโดย ${who(row.submitted_by)} เมื่อ ${when(row.submitted_at)}`
+    : st === 'checked' ? `วิชาการตรวจผ่านโดย ${who(row.checked_by)} เมื่อ ${when(row.checked_at)}`
+    : st === 'approved' ? `อนุมัติโดย ${who(row.approved_by)}${row.on_behalf ? ' (แทน ผอ.)' : ''} เมื่อ ${when(row.approved_at)}`
+    : '';
+  const back = ['draft', 'reopened'].includes(st) && row?.last_reason ? `ถูกส่งกลับโดย ${who(row.last_by)}: ${row.last_reason}` : '';
+  const btn = [
+    mine && ['draft', 'reopened'].includes(st) ? '<button class="btn btn-primary btn-sm" id="rs-submit">ส่งผล</button>' : '',
+    mine && st === 'submitted' ? '<button class="btn btn-sm" id="rs-withdraw">ถอนการส่ง</button>' : '',
+  ].join('');
+  box.innerHTML = `<div class="card row" style="justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
+    <div><b>ผลประจำชั้นห้องนี้:</b> <span class="chip ${STATUS_CHIP[st]}">${esc(STATUS_LABEL[st])}</span>
+      ${note ? `<span class="small muted">${esc(note)}</span>` : ''}
+      <div class="small muted" style="margin-top:4px">รวมคุณลักษณะ อ่านคิดวิเคราะห์เขียน สมรรถนะ แบบประเมินละเอียด กิจกรรม และความเห็นครูประจำชั้น (ไม่รวมเวลามาเรียนและสุขภาพ)</div>
+      ${back ? `<div class="notice" style="margin-top:6px">${esc(back)}</div>` : ''}</div>
+    ${btn ? `<span class="row">${btn}</span>` : ''}</div>`;
+  const act = async (name, ok) => {
+    try { await ctx.db.rpc(name, { p_room: room.id, p_term: ctx.term.id }); toast(ok); again(); }
+    catch (err) { toast(err.message, 'err'); again(); }
+  };
+  $('#rs-submit', box)?.addEventListener('click', async () => {
+    if (!await confirmBox(`ส่งผลประจำชั้นห้อง ${roomName(room)} ให้วิชาการตรวจ? ถอนการส่งได้จนกว่าวิชาการจะตรวจ`, 'ส่งผล')) return;
+    act('pp_room_submit', 'ส่งผลแล้ว');
+  });
+  $('#rs-withdraw', box)?.addEventListener('click', async () => {
+    if (!await confirmBox(`ถอนการส่งผลประจำชั้นห้อง ${roomName(room)} กลับมาเป็นกำลังกรอก?`, 'ถอนการส่ง')) return;
+    act('pp_room_withdraw', 'ถอนการส่งแล้ว');
+  });
+}
+
+// ---------------------------------------------------------------------
+//  แท็บประวัติ: การแก้ผลประจำชั้นของห้องในภาคนี้ (บันทึกโดยฐานข้อมูล ใหม่สุดก่อน)
+// ---------------------------------------------------------------------
+async function historyTab(pane, ctx, room, roster) {
+  pane.innerHTML = '<p class="muted">กำลังโหลด…</p>';
+  let rows;
+  try { rows = await ctx.db.select('pp_room_change_log', { eq: { classroom_id: room.id, term_id: ctx.term.id }, order: ['id', 'desc'] }); }
+  catch { pane.innerHTML = '<div class="empty">ยังเปิดดูประวัติไม่ได้ (ผู้ดูแลระบบต้องรัน supabase/pp_room_status.sql ก่อน)</div>'; return; }
+  const stu = Object.fromEntries(roster.map((s) => [s.id, s]));
+  const who = (id) => (id ? ctx.profileById[id]?.full_name || 'ผู้ใช้ที่ถูกลบ' : 'ระบบ');
+  const draw = (sid) => {
+    const list = sid ? rows.filter((r) => r.student_id === sid) : rows;
+    const name = (r) => (stu[r.student_id] ? `${stu[r.student_id].number ?? ''} ${esc(fullName(stu[r.student_id]))}` : '<span class="muted">นักเรียนที่ออกจากห้อง</span>');
+    pane.querySelector('#hist').innerHTML = list.length ? `<div class="tbl-wrap"><table class="tbl tbl-card"><thead><tr><th>เวลา</th><th>ผู้แก้</th><th>นักเรียน</th><th>รายการ</th><th>ค่าเดิม → ค่าใหม่</th></tr></thead><tbody>
+      ${list.map((r) => `<tr><td class="small" data-l="เวลา" style="white-space:nowrap">${when(r.at)}</td><td data-l="ผู้แก้">${esc(who(r.actor))}</td><td data-l="นักเรียน">${name(r)}</td>
+        <td data-l="รายการ">${esc(roomItemLabel(r))}</td>
+        <td data-l="ค่าเดิม → ค่าใหม่">${esc(roomShowValue(r.field, r.old_value))} → <b>${esc(roomShowValue(r.field, r.new_value))}</b></td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty">ยังไม่มีประวัติการแก้</div>';
+  };
+  pane.innerHTML = `<div class="card">
+    <div class="row" style="justify-content:space-between"><h2>ประวัติการแก้</h2>
+      <label class="field">นักเรียน<select id="h-stu"><option value="">ทุกคน (${rows.length} รายการ)</option>${roster.map((s) => `<option value="${esc(s.id)}">${s.number ?? ''} ${esc(fullName(s))}</option>`).join('')}</select></label></div>
+    <p class="small muted">ระบบบันทึกเองทุกครั้งที่คุณลักษณะ อ่านคิดวิเคราะห์เขียน สมรรถนะ แบบประเมินละเอียด กิจกรรม ชื่อชุมนุม หรือความเห็นครูประจำชั้นเปลี่ยน ไม่ว่าจะแก้จากหน้านี้หรือนำเข้าไฟล์ · แก้หรือลบประวัติไม่ได้ · เริ่มบันทึกตั้งแต่เปิดใช้</p>
+    <div id="hist"></div></div>`;
+  draw('');
+  $('#h-stu', pane).addEventListener('change', (e) => draw(e.target.value));
 }
 
 // ---------------------------------------------------------------------

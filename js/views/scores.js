@@ -1,12 +1,12 @@
-import { attachSheet } from '../sheet.js?v=2569.11.1-63';
-import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-63';
-import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-63';
-import { courseRoster } from '../data.js?v=2569.11.1-63';
-import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-63';
-import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-63';
-import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-63';
-import { STATUS_LABEL, STATUS_CHIP, statusOf, isLocked } from '../course-status.js?v=2569.11.1-63';
-import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses, lockedIds, skippedText } from '../indicators.js?v=2569.11.1-63';
+import { attachSheet } from '../sheet.js?v=2569.11.1-64';
+import { esc, $, toast, modal, options, fullName, confirmBox, levelName, thaiDate } from '../util.js?v=2569.11.1-64';
+import { tabGroups, wireTabGroups } from '../tabs.js?v=2569.11.1-64';
+import { courseRoster } from '../data.js?v=2569.11.1-64';
+import { loadCourse, computeStudent, fmtGrade, ROUNDING } from '../grading.js?v=2569.11.1-64';
+import { exportAchievement, readAchievementFile, planImport, applyImport } from '../achievement-io.js?v=2569.11.1-64';
+import { FIELD_LABEL, showValue } from '../change-log.js?v=2569.11.1-64';
+import { STATUS_LABEL, STATUS_CHIP, statusOf, isLocked } from '../course-status.js?v=2569.11.1-64';
+import { normIndicatorCode, indKey, levelMismatch, parseIndicatorLines, syncCourse, syncSubject, syncableCourses, lockedIds, skippedText } from '../indicators.js?v=2569.11.1-64';
 
 const pref = { course: null, tab: 'scores', termId: null, level: '', subject: '' };
 const KIND = { score: 'คะแนนเก็บระหว่างภาค', final: 'สอบปลายภาค', indicator: 'ตัวชี้วัด (ผ/มผ)' };

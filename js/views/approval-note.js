@@ -1,7 +1,7 @@
 // คำเตือนในหน้าพิมพ์ ปพ. (บนจอเท่านั้น ไม่ลงกระดาษ): ยังไม่อนุมัติกี่วิชา · อนุมัติครบแล้วเสนอวันที่อนุมัติผลการเรียน
 // ไม่ขวางการพิมพ์ตามกติกาเดิม · ยังไม่ได้รัน pp_course_status.sql = ไม่แสดงอะไร
-import { esc, thaiDate, toast } from '../util.js?v=2569.11.1-63';
-import { approvalSummary } from '../approval-print.js?v=2569.11.1-63';
+import { esc, thaiDate, toast } from '../util.js?v=2569.11.1-64';
+import { approvalSummary } from '../approval-print.js?v=2569.11.1-64';
 
 // box = กล่องที่จะใส่คำเตือน · room/term = ห้องและภาคเรียนที่กำลังพิมพ์
 export async function fillApprovalNote(box, ctx, room, term) {

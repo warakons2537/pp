@@ -1,7 +1,7 @@
-import { attachBulk } from '../bulk.js?v=2569.11.1-63';
-import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-63';
-import { courseRoster } from '../data.js?v=2569.11.1-63';
-import { isLocked, STATUS_LABEL, statusOf } from '../course-status.js?v=2569.11.1-63';
+import { attachBulk } from '../bulk.js?v=2569.11.1-64';
+import { esc, $, toast, options, fullName, todayIso, thaiDate, STATUS } from '../util.js?v=2569.11.1-64';
+import { courseRoster } from '../data.js?v=2569.11.1-64';
+import { isLocked, STATUS_LABEL, statusOf } from '../course-status.js?v=2569.11.1-64';
 
 const pref = { course: null, date: null, period: 1 };
 

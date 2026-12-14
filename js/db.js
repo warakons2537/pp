@@ -2,11 +2,12 @@
 //  ชั้นข้อมูล: ใช้ Supabase จริง หรือ "โหมดทดลอง" (เก็บในเบราว์เซอร์)
 //  หน้าจอทุกหน้าเรียกผ่าน API ชุดเดียวกัน จึงสลับได้โดยไม่ต้องแก้หน้าจอ
 // =====================================================================
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-63';
-import { createOffline, idbKv } from './offline.js?v=2569.11.1-63';
-import { seedDemo } from './demo-data.js?v=2569.11.1-63';
-import { diffRows } from './change-log.js?v=2569.11.1-63';
-import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-63';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js?v=2569.11.1-64';
+import { createOffline, idbKv } from './offline.js?v=2569.11.1-64';
+import { seedDemo } from './demo-data.js?v=2569.11.1-64';
+import { diffRows } from './change-log.js?v=2569.11.1-64';
+import { denyReason, applyAction, isLocked, STATUS_LABEL } from './course-status.js?v=2569.11.1-64';
+import { roomDenyReason, roomApplyAction, roomDiffRows, roomOfStudent } from './room-status.js?v=2569.11.1-64';
 
 const thaiError = (e) => {
   const m = String(e?.message || e);
@@ -152,7 +153,7 @@ function demoDb() {
     item_scores: ['item_id', 'student_id'], course_results: ['course_id', 'student_id'],
     trait_scores: ['term_id', 'student_id', 'kind', 'item_no'], activity_results: ['term_id', 'student_id', 'activity'],
     homeroom_comments: ['term_id', 'student_id'], assess_detail: ['term_id', 'student_id', 'form', 'code'], growth_reference: ['ref_set', 'sex', 'basis', 'key', 'measure'],
-    pp_roles: ['user_id', 'role'], pp_course_status: ['course_id'],
+    pp_roles: ['user_id', 'role'], pp_course_status: ['course_id'], pp_room_status: ['classroom_id', 'term_id'],
   };
   const pk = (t) => PK[t] || ['id'];
   const sameRow = (t, a, b) => pk(t).every((k) => a[k] === b[k]);
@@ -174,6 +175,12 @@ function demoDb() {
       const log = T('pp_change_log');
       const row = { id: (log.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), actor: sessionUser?.id ?? null, ...r };
       log.push(row); emit('pp_change_log', 'INSERT', row);
+    }
+    // ประวัติการแก้ผลประจำชั้น (แทน trigger ใน pp_room_status.sql)
+    for (const r of roomDiffRows(t, before, after, (term, sid) => roomOfStudent(state, term, sid))) {
+      const log = T('pp_room_change_log');
+      const row = { id: (log.at(-1)?.id ?? 0) + 1, at: new Date().toISOString(), actor: sessionUser?.id ?? null, ...r };
+      log.push(row); emit('pp_room_change_log', 'INSERT', row);
     }
   };
   // ล็อกผลการเรียน (แทน trigger ใน pp_lock.sql) · before/after = แถวก่อน/หลัง (null = เพิ่ม/ลบ)
@@ -361,6 +368,26 @@ function demoDb() {
         const out = write('pp_course_status', row, ['course_id']);
         const log = T('pp_approval_events'); const ev = { id: (log.at(-1)?.id ?? 0) + 1, ...event };
         log.push(ev); emit('pp_approval_events', 'INSERT', ev); save();
+        return clone(out);
+      }
+      // เปลี่ยนสถานะผลประจำชั้นรายห้อง (เหมือน pp_room_* ใน pp_room_status.sql)
+      const ract = { pp_room_submit: 'submit', pp_room_withdraw: 'withdraw', pp_room_check: 'check', pp_room_return: 'return', pp_room_approve: 'approve' }[name];
+      if (ract) {
+        const me = sessionUser?.id; if (!me) throw new Error('ต้องเข้าสู่ระบบก่อน');
+        const { p_room: rid, p_term: tid } = args;
+        const room = T('classrooms').find((c) => c.id === rid); const term = T('terms').find((t) => t.id === tid);
+        if (!room || !term || room.academic_year !== term.academic_year) throw new Error('ไม่พบห้องนี้ในภาคเรียนนี้');
+        const role = T('profiles').find((x) => x.id === me)?.role; const staff = ['teacher', 'admin'].includes(role);
+        const who = { admin: role === 'admin', homeroom: T('classroom_teachers').some((x) => x.classroom_id === rid && x.teacher_id === me),
+          academic: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'academic'),
+          director: staff && T('pp_roles').some((x) => x.user_id === me && x.role === 'director') };
+        const cur = T('pp_room_status').find((x) => x.classroom_id === rid && x.term_id === tid);
+        const opt = { reason: args.p_reason ?? '', onBehalf: !!args.p_on_behalf, students: args.p_students ?? null };
+        const why = roomDenyReason(ract, cur, who, opt); if (why) throw new Error(why);
+        const { row, event } = roomApplyAction(ract, cur, rid, tid, me, opt);
+        const out = write('pp_room_status', row, ['classroom_id', 'term_id']);
+        const log = T('pp_room_events'); const ev = { id: (log.at(-1)?.id ?? 0) + 1, ...event };
+        log.push(ev); emit('pp_room_events', 'INSERT', ev); save();
         return clone(out);
       }
       return clone(RPC[name](args));
