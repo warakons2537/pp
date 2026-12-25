@@ -495,9 +495,15 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- ล้าง policy เดิม (ให้รันไฟล์ซ้ำได้)
+-- ล้าง policy เดิม (ให้รันไฟล์ซ้ำได้) · เฉพาะตารางที่ไฟล์นี้สร้าง policy คืนให้
+-- ห้ามลบทั้ง schema public เพราะแอป WL อื่นใช้ฐานข้อมูลเดียวกัน (sb_ sub_ ac_ wd_ docai_ pp_ staff)
 do $$ declare r record; begin
-  for r in select policyname, tablename from pg_policies where schemaname = 'public' loop
+  for r in select policyname, tablename from pg_policies
+           where schemaname = 'public' and tablename in ('profiles','school_settings','terms','classrooms','classroom_teachers',
+    'students','student_private','enrollments','subjects','courses','course_teachers',
+    'daily_attendance','period_attendance','behavior_notes','assessment_items','item_scores',
+    'course_results','trait_scores','activity_results','homeroom_comments',
+    'health_measurements','growth_reference','assess_detail','subject_indicators') loop
     execute format('drop policy %I on public.%I', r.policyname, r.tablename);
   end loop;
 end $$;
@@ -743,7 +749,7 @@ end $$;
 -- =====================================================================
 -- ติดตามการแก้ 0 ร มส (เฉพาะ ม.1–ม.3)
 -- รันไฟล์นี้ใน Supabase SQL Editor ได้เลย (รันซ้ำได้ และไม่แตะตารางอื่น)
--- อย่ารัน schema.sql ทั้งไฟล์ในฐานข้อมูลที่ใช้ร่วมกับแอปอื่น: ส่วน "ล้าง policy เดิม" จะลบ policy ของทุกตารางใน schema public
+-- อย่ารัน schema.sql ทั้งไฟล์ซ้ำในฐานข้อมูลที่ใช้งานอยู่: จะเขียนทับฟังก์ชันที่ไฟล์อื่นอัปเดตไว้ใหม่กว่า (เช่น student_grades)
 -- เนื้อหาชุดเดียวกันนี้ถูกรวมไว้ใน schema.sql ด้วย (สำหรับติดตั้งโปรเจกต์ใหม่)
 -- =====================================================================
 create table if not exists public.remedial_cases (
