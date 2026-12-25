@@ -109,6 +109,7 @@ js/yeardata.js, data.js    รวบรวมข้อมูลทั้งป�
 js/views/*.js              หน้าจอแต่ละเมนู (assess-detail.js = แบบประเมินละเอียด)
 css/app.css, print.css     ธีมหน้าจอ (สว่าง/มืด) และการพิมพ์ A4
 supabase/schema.sql        ตาราง + RLS + ทริกเกอร์ + ฟังก์ชัน + realtime (ติดตั้งโปรเจกต์ใหม่เท่านั้น อย่ารันซ้ำ)
+supabase/policy_guard.sql  กัน policy หาย: ลบ policy แล้วไม่สร้างคืนในชุดเดียวกัน = ยกเลิกทั้งชุด (ใช้ร่วมทุกแอป WL, วิธียกเว้นอยู่ในหัวไฟล์)
 tests/*.test.mjs           node tests/<ไฟล์> (ไม่ต้องติดตั้งอะไร)
 .github/workflows/keepalive.yml   ปลุกฐานข้อมูลทุก 2 วัน
 docs/SETUP.md, DESIGN.md   คู่มือติดตั้ง / เอกสารออกแบบและกติกาการคำนวณ
